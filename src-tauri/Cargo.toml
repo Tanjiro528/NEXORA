@@ -3,6 +3,7 @@ name = "nexora"
 version = "0.6.2"
 edition = "2021"
 publish = false
+license = "GPL-3.0-only"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

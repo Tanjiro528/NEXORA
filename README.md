@@ -2,6 +2,14 @@
 
 A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 0.6.2 is an unsigned x64 desktop build.
 
+[Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
+
+## License
+
+Copyright (C) 2026 Tanjiro528 and NEXORA contributors.
+
+NEXORA is free software distributed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`), without any warranty. Third-party dependencies retain their respective licenses.
+
 ## Run the launcher
 
 Open NEXORA.exe. The library refreshes on startup. Choose **Play** to send a launch request, **Security scan** to check a game folder, or **Add game** to select a local .exe, .bat or .cmd file. Batch files run from their own folder when you choose Launch. NEXORA looks for a game window in the processes started by the batch file. For games opened through a separate launcher, you can optionally select the game executable in Settings. Use the System tab for hardware activity and power settings. The Microsoft Edge WebView2 runtime is required.
