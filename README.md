@@ -1,0 +1,102 @@
+# NEXORA
+
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 0.6.2 is an unsigned x64 desktop build.
+
+## Run the launcher
+
+Open NEXORA.exe. The library refreshes on startup. Choose **Play** to send a launch request, **Security scan** to check a game folder, or **Add game** to select a local .exe, .bat or .cmd file. Batch files run from their own folder when you choose Launch. NEXORA looks for a game window in the processes started by the batch file. For games opened through a separate launcher, you can optionally select the game executable in Settings. Use the System tab for hardware activity and power settings. The Microsoft Edge WebView2 runtime is required.
+
+## Game settings
+
+The library has a searchable title list, wide Steam artwork where cached, and a detail page for each installation. Play, scan and settings apply to the selected game.
+
+**Game pages** use local or custom artwork first and can show the store image and description. Supported registered games are looked up automatically by storefront ID or an exact, unique Steam title match. A cross-store Windows specification is labeled. Successful metadata lookups are cached for a day with an offline fallback. Manual entries support a custom picture and description in Settings.
+
+**Will it run on my PC?** compares published minimum Windows requirements against the detected PC for recognized store games. Manual and unmatched games show Data unavailable. Two known games include offline minimum specifications. Model averages guide CPU and GPU estimates. Storage already occupied by an installed game is shown as installed.
+
+**Playtime and session statistics** start with a launch through NEXORA and continue while the launcher is running. Manual titles are matched by executable path. Store games are matched by a visible game process in the install directory. Samples arrive roughly every 12 seconds. Time is counted only between successive observations of the same process. A closed game, inaccessible process, sleep gap or launcher restart can shorten recorded time. The daily chart uses local calendar days; total time covers all recorded history and the session selector shows the latest 30 sessions.
+
+CPU and memory utilization come from Windows. NVIDIA driver telemetry supplies GPU utilization, VRAM usage, temperature and board power when exposed. CPU and memory temperature/power require corresponding sensors in a running LibreHardwareMonitor WMI provider. Game drive utilization and temperature depend on Windows disk counters. Sensor availability varies by device. Lightweight mode pauses sensor collection while playtime detection continues. The database stores samples locally and does not import historical playtime from store accounts.
+
+Bundled requirements and benchmark references (reviewed November 28, 2026):
+
+- [Marvel’s Spider-Man 2](https://store.steampowered.com/app/2651280/) and [Black Myth: Wukong](https://store.steampowered.com/app/2358720/).
+- [Laptop CPU reference](https://www.cpubenchmark.net/cpu.php?cpu=AMD+Ryzen+7+7445HS), [desktop CPU comparison](https://www.cpubenchmark.net/compare/3097vs3481vs3715/Intel-i5-8400-vs-AMD-Ryzen-5-3600-vs-AMD-Ryzen-3-3100), [Ryzen 5 1600 reference](https://www.cpubenchmark.net/compare/2984vs3715vs3481vs3859/) and [graphics model averages](https://www.videocardbenchmark.net/common_gpus.html).
+
+Steam cover images are loaded from the local library cache. Select **Settings > Choose picture** on any title to save a custom PNG or JPEG. Custom covers persist across refreshes.
+
+**Uninstall** opens Steam removal, the Epic library or Windows Installed apps. Before proceeding, back up each folder containing progress. NEXORA copies the selected folder recursively and checks each copy against the original using SHA-256. Copy the files back to their original location to restore. Close the game first. The publisher manages removal; user-created mods and external caches can remain.
+
+Steam and Epic entries expose official file verification. Steam receives a verification request. For Epic, choose Manage > Verify in the opened library.
+
+## Store support
+
+| Provider | Local evidence | Launch route |
+| --- | --- | --- |
+| Steam | Steam registry path, Steam library index and app manifests with existing install folders | Registered Steam game URI |
+| Epic | Installed Epic manifests with an existing launch executable | Official Epic install-location URI |
+| GOG | GOG Windows game registrations with an existing executable | Registered game executable |
+| Rockstar | Rockstar registry install folders containing a recognized Play title launcher | Publisher's Play executable |
+| Ubisoft Connect | Uplay game uninstall registrations with an install location | Registered Ubisoft launch URI |
+| Manual | Executable selected in the Windows file picker | Selected executable with its parent as working directory |
+
+Coverage depends on the publisher's installed metadata. Steam tools can appear alongside games. Rockstar coverage is restricted to the Play launchers listed in the adapter. Multiple storefront editions can appear separately. Store authentication, ownership checks and prerequisites are handled by the game and its publisher.
+
+## System features
+
+- **Refresh games** searches the supported launchers again and reports the number of newly discovered entries.
+- **Security scan** reads the game folder recursively in 1 MiB chunks and calculates SHA-256 for every readable regular file. For a manually added executable inside a bin folder, choose the installation folder in the scan dialog. Linked or inaccessible entries are listed as skipped. Archives receive whole-file fingerprints.
+- Local checks flag misleading double extensions, direction overrides and executable markers under document or media extensions. These limited indicators can miss malware. An unfamiliar filename, mod or unofficial build alone does not establish a detection.
+- Online mode sends only fingerprints to the official VirusTotal file-report endpoint using the key entered in the dialog. Results include engine counts, paths, unknown hashes and unfinished coverage. The app caches reports for 24 hours, groups duplicate content, spaces new lookups 16 seconds apart, and lets you stop. Review the applicable API limits and usage terms before distribution. [VirusTotal file reports](https://docs.virustotal.com/reference/file-info) · [API usage terms](https://docs.virustotal.com/reference/public-vs-premium-api)
+- Lightweight mode suspends NEXORA hardware sampling and remembers the choice. In normal mode the System tab samples on entry and five seconds after each completed sample.
+- High performance selects the existing Windows plan when available. The launcher saves the previous plan in SQLite before the switch. Use **Restore previous settings** when finished, including before uninstalling. If another application subsequently selects a different plan, restore retains that newer choice.
+- CPU and memory readings come from Windows CIM. GPU utilization comes from the first GPU reported by the installed NVIDIA driver utility. Missing readings appear as unavailable.
+- SQLite stores the local library and saved plan in the current user's local application data folder, under `app.nexora.launcher`. The repository contains source and fixtures only.
+
+## Build on Windows x64
+
+Install Node.js 22 LTS, stable Rust with the MSVC host, Visual Studio Build Tools with Desktop development with C++ and a Windows SDK, and WebView2. From the project root:
+
+```powershell
+npm.cmd ci
+npm.cmd run tauri dev
+```
+
+For a release build with the same per-user installer as the published setup:
+
+```powershell
+npm.cmd run tauri build -- --ci --no-bundle
+./packaging/build.ps1 -Launcher src-tauri/target/release/nexora.exe -OutputFolder release
+```
+
+The executable is written into `src-tauri/target/release/` and the installer into `release/` at the project root. A custom Cargo target directory overrides the output location. See [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+## Verification
+
+```powershell
+npm.cmd run build
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/discovery.ps1
+```
+
+The discovery tests simulate five store registrations, a second Steam library, an incomplete install and a malformed manifest. They use temporary files and simulated registry reads. The GitHub Actions workflow builds the Windows installer on pushes and pull requests. A live release check should cover official title handoff, manual add and relaunch, authenticated VirusTotal reporting, and switching/restoring an existing High performance plan on compatible hardware.
+
+
+## Windows Setup EXE
+
+For the per-user MSI installer with a responsive Finish button, first build the launcher with npm run tauri build -- --no-bundle. Then run:
+
+    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File packaging/build.ps1 -Launcher src-tauri/target/release/nexora.exe -OutputFolder release
+
+Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
+
+## Version 0.6.2
+
+New profiles see a four-step welcome dialog. Next and Back move through it. Got it or Escape closes it. The presence of an existing games table identifies returning users. A fresh profile uses the same data location across later updates.
+
+The library checks known local launch targets and folders on load, refresh, window focus and approximately every 30 seconds while visible and idle. Missing manual entries disappear from the active list. Restore the original path and refresh to bring them back. Stored history and artwork are independent. Steam and Ubisoft use registration and installation folders. Epic also uses the executable in the manifest when available.
+
+## Release maintenance
+
+Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
+
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-0.6.2-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.sqlite*
+*.log
+
+release/
+*.dpapi
+*.pfx
+*.p12
+*.pem
+*.key
+.env
+.env.*
+*.msi
+*.exe

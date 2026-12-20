@@ -1,0 +1,28 @@
+name: Windows build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup update stable
+      - run: npm ci
+      - run: ./tests/discovery.ps1
+        shell: pwsh
+      - run: node tests/fit.mjs
+      - run: npm run tauri build -- --ci --no-bundle
+      - run: ./packaging/build.ps1 -Launcher src-tauri/target/release/nexora.exe -OutputFolder release
+        shell: pwsh
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-Windows
+          path: release/*-x64-Setup.exe
+          if-no-files-found: error
+
