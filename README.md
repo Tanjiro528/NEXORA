@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.2 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.3 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -99,13 +99,21 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
-## Version 1.0.2
+## Version 1.0.3
 
 ### Choose your library
 
 On the first launch of a fresh profile, choose Desktop or Console before the welcome tour. An existing profile keeps Desktop unless you select Console under **System → Appearance → Library view**. NEXORA remembers the selection on this PC. F5 controls fullscreen independently.
 
 Desktop shows a list and game details. Console shows large covers. Navigate with arrows or a controller and press Enter or A to play. Open Details for the full game page, scans and settings. Back to Console returns to the grid. Both views share the same library, history and save backups.
+
+### Background apps and memory
+
+Go to **System → Background apps**. Cleanup starts off. Set individual apps to **Close before play** and use **Review before launch** to confirm each time. You can uncheck individual apps, play without closing anything or cancel. **Automatically close selected apps** sends those requests on every Play action without showing the review. Save work first. Calls, media and downloads can be interrupted. The whitelist (**Always keep open**) takes precedence. Any unlisted app is left alone. Rules are stored for the current Windows user in SQLite and apply to both layouts and the dashboard.
+
+Only the listed browsers, media and chat apps with a main window are eligible, including minimized windows. Console tools, services, security products, game launchers and tray-only processes are outside the catalog. NEXORA checks game availability and performs enabled save backups first. It then checks the stored rules, session, process start time, owner and main window before requesting a normal close. An app can refuse, prompt to save or remain in the tray. After a short wait the game launches even if some apps remain open. NEXORA does not force termination or reopen apps. The memory label measures the working set of the main process. It is not a prediction of RAM recovered.
+
+On an interactive Windows desktop, run `./tests/cleanup.ps1` to check stale window rejection, normal close and refusal on two disposable test windows. The UI tests cover review, whitelist persistence, automatic mode, skip and cancel.
 
 ### Game night
 
@@ -141,4 +149,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.2-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.3-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

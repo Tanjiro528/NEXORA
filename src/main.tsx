@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {invoke, isTauri} from "@tauri-apps/api/core";
 import SecurityScan from "./SecurityScan";
 import GameSettings from "./GameSettings";
+import {CleanupReview,eligible,type Plan,type Review,type Selection} from "./Cleanup";
 import Tour from "./Tour";
 import Updates from "./Updates";
 import {Dashboard,Storage} from "./Overview";
@@ -49,6 +50,7 @@ function App() {
   }
   const [tour,setTour]=useState(false);
   const [games,setGames] = useState<Game[]>([]);
+  const [review,setReview]=useState<Review|null>(null);
   const [scanGame,setScanGame] = useState<Game|null>(null);
   const [settings,setSettings]=useState<Game|null>(null);
   const [coverVersion,setCoverVersion]=useState(0);
@@ -98,7 +100,7 @@ function App() {
     return ()=>{ alive=false; clearTimeout(timer); };
   },[native,section,quiet]);
   useEffect(()=>{
-    if(!native || busy || scanGame || settings)return;
+    if(!native || busy || review || scanGame || settings)return;
     let active=true;
     let reading=false;
     async function checkFiles(){
@@ -113,16 +115,31 @@ function App() {
     const timer=setInterval(checkFiles,30000);
     window.addEventListener("focus",checkFiles);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",checkFiles)};
-  },[native,busy,scanGame,settings]);
-  function play(g:Game){
-    void act("Requesting launch",async()=>{try{await invoke("launch",{id:g.id})}catch(error){await reload();throw error}return "Launch requested for "+g.name+"."});
+  },[native,busy,review,scanGame,settings]);
+  async function launch(g:Game,cleanup?:Selection){
+    try{
+      const report=await invoke<string>("launch",{id:g.id,cleanup:cleanup??null});
+      return (report||"")+"Launch requested for "+g.name+".";
+    }catch(error){await reload();throw error}
   }
-  const disabled=!!busy || !native;
+  function play(g:Game){
+    if(busy||review)return;
+    void act("Preparing "+g.name,async()=>{
+      const plan=await invoke<Plan>("cleanup_plan",{settings:false}).catch(()=>null);
+      if(!plan)return "App cleanup unavailable. "+await launch(g);
+      if(plan.rules.mode==="off")return launch(g);
+      const items=eligible(plan);
+      if(!items.length)return launch(g);
+      if(plan.rules.mode==="review"){setReview({game:g,plan});return ""}
+      return launch(g,{mode:"auto",items});
+    });
+  }
+  const disabled=!!busy || !!review || !native;
   if(welcome==="choose")return <WelcomeView layout={layout} change={changeLayout}/>;
   if(welcome==="loading")return <div className="intro"><div className="brand"><i/>NEXORA</div></div>;
   return <div className="shell">
     {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.2</span></header>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.3</span></header>
     <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
     <Hub layout={layout} change={changeLayout} visible={section==="System"} restore={setSaved}/>
@@ -136,7 +153,11 @@ function App() {
       scan={setScanGame} settings={setSettings}/>:<>      <h2>Hardware activity</h2><div className="meters">{(["cpu","ram","gpu"] as const).map(k=><div className="meter" key={k}><span>{k.toUpperCase()}</span><strong>{reading[k]===null?"—":reading[k]+"%"}</strong><progress aria-label={k+" utilization"} max={100} value={reading[k]??0} style={{visibility:reading[k]===null?"hidden":"visible"}}/><p>{reading[k]===null?"Reading unavailable":k==="gpu"?reading.adapter:k==="ram"?"Physical memory used":"Processor utilization"}</p></div>)}</div>
       <section className="power"><h2>Power profile</h2><p>{saved?"Your previous Windows plan is saved. Restore it when you finish playing.":"Use the installed Windows High performance plan until you restore your previous settings. This can increase heat and battery use."}</p><button disabled={disabled} onClick={()=>void act("Updating power plan",async()=>{setSaved(await invoke<boolean>("profile",{action:saved?"restore":"performance"}));return saved?"Previous settings restored or a newer Windows choice retained.":"High performance enabled.";})}>{saved?"Restore previous settings":"Use High performance"}</button></section>
       <section className="power"><h2>Lightweight mode</h2><p>Pause hardware sampling to reduce NEXORA’s background work while gaming.</p><button aria-pressed={quiet} onClick={()=>{localStorage.setItem("quiet",quiet?"no":"yes");setQuiet(!quiet);setReading(empty);}}>{quiet?"Resume hardware sampling":"Pause hardware sampling"}</button></section>
-    </>}</main>{tour && <Tour close={()=>setTour(false)}/>}{settings && <GameSettings game={settings} revision={coverVersion} changed={()=>setCoverVersion(n=>n+1)} close={()=>setSettings(null)}/>} {scanGame && <SecurityScan game={scanGame} close={()=>setScanGame(null)}/>}</div>
+    </>}</main>{review&&<CleanupReview review={review} cancel={()=>setReview(null)} proceed={choice=>{
+      setReview(null);
+      void act("Preparing "+review.game.name,()=>launch(review.game,choice))
+    }}/>}
+    {tour && <Tour close={()=>setTour(false)}/>}{settings && <GameSettings game={settings} revision={coverVersion} changed={()=>setCoverVersion(n=>n+1)} close={()=>setSettings(null)}/>} {scanGame && <SecurityScan game={scanGame} close={()=>setScanGame(null)}/>}</div>
 }
 function isOverlay(){
   if(location.hash==="#hud")return true;

@@ -19,7 +19,7 @@ const steps = [
     ["Storage","Review folder sizes. Manage opens the selected game’s settings."]
   ]},
   {title:"Set up your system", controls:[
-    ["System","Personalize colours, set alerts or toggle the transparent performance overlay."],
+    ["System","Adjust appearance and alerts. Under Background apps, select apps to close before play or keep on your whitelist."],
     ["Power profile","Switch to High performance when supported. Restore your previous plan after playing."],
     ["Lightweight mode","Pause hardware sampling while keeping playtime tracking active."],
     ["Software updates","Check a configured release source for a verified installer."]

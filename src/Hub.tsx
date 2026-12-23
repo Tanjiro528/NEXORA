@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {CleanupSettings} from "./Cleanup";
 import {ViewChoices,type Layout} from "./LibraryView";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 
@@ -85,6 +86,7 @@ export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:
       {themes.map(t=><button key={t} aria-pressed={theme===t} onClick={()=>{setTheme(t);setAccent("")}}>{t}</button>)}
       <label>Custom accent <input type="color" value={accent||"#86e9dc"} onChange={e=>setAccent(e.target.value)}/></label>
       <p>Press F5 to switch between fullscreen and windowed mode. In the fullscreen library, use the D-pad to select a game, A / Cross to play and B / Circle to exit.</p></section>
+      <CleanupSettings/>
       <section className="power"><h2>Live overlay</h2>
       <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} A single transparent row for windowed and borderless games. Readings use the latest tracked session sample.</p>
       <button onClick={()=>void invoke("overlay",{visible:null}).catch(e=>setMessage(String(e)))}>Toggle overlay</button>

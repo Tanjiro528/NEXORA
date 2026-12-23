@@ -7,6 +7,7 @@ mod overview;
 use activity::{sampling_mode, store_page};
 mod manage;
 mod backups;
+mod cleanup;
 use manage::{artwork, backup_saves, choose_artwork, manage_game};
 mod security;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -272,15 +273,13 @@ async fn choose_batch_game(app: tauri::AppHandle, id: String) -> Result<Option<S
 }
 
 #[tauri::command]
-async fn launch(app: tauri::AppHandle, id: String) -> Result<()> {
+async fn launch(app: tauri::AppHandle, id: String, cleanup: Option<cleanup::Request>) -> Result<String> {
     let g = game(&app.state::<Store>(), &id)?;
     if !available(&g) {
         return Err(
             "Game files are missing. Reconnect the drive or restore the game, then refresh.".into(),
         );
     }
-    backups::before_launch(app.clone(),id.clone()).await?;
-    let mut watched = g.clone();
     match g.source.as_str() {
         "Steam" | "Epic" | "Ubisoft" => {
             let valid = if g.source == "Steam" {
@@ -299,6 +298,20 @@ async fn launch(app: tauri::AppHandle, id: String) -> Result<()> {
             if !valid {
                 return Err("Invalid store launch address.".into());
             }
+        }
+        "GOG"|"Rockstar"|"Manual"=>{
+            let path=Path::new(&g.target);
+            if !path.is_absolute() || !path.is_file() || !(is_exe(path) || (g.source=="Manual" && is_batch(path))) {
+                return Err("The registered game file is missing or unsupported.".into())
+            }
+        }
+        _=>return Err("Unsupported game source.".into()),
+    }
+    backups::before_launch(app.clone(),id.clone()).await?;
+    let report=cleanup::before_launch(app.clone(),cleanup,&g).await;
+    let mut watched=g.clone();
+    match g.source.as_str(){
+        "Steam"|"Epic"|"Ubisoft"=>{
             tauri::async_runtime::spawn_blocking(move || {
                 script("Start-Process -FilePath $env:NEXORA_TARGET", &g.target)
             })
@@ -338,7 +351,7 @@ async fn launch(app: tauri::AppHandle, id: String) -> Result<()> {
                 } else {
                     activity::watch(app, watched, Some(started), Some(batch));
                 }
-                return Ok(());
+                return Ok(report);
             }
             if !p.is_absolute() || !is_exe(p) || !p.is_file() {
                 return Err("The registered game executable is missing.".into());
@@ -348,7 +361,7 @@ async fn launch(app: tauri::AppHandle, id: String) -> Result<()> {
         _ => return Err("Unsupported game source.".into()),
     }
     activity::watch(app, watched, None, None);
-    Ok(())
+    Ok(report)
 }
 #[tauri::command]
 async fn monitor() -> Result<serde_json::Value> {
@@ -458,10 +471,10 @@ fn main() {
         let db = Connection::open(&path)?;
         db.busy_timeout(std::time::Duration::from_secs(10))?;
         let first = is_new_library(&db)?;
-        if path.metadata()?.len()>0 && !dir.join("library-before-1.0.1.sqlite3").exists() {
+        if path.metadata()?.len()>0 && !dir.join("library-before-1.0.3.sqlite3").exists() {
             let backup = dir.join(format!("backup-{}.tmp",std::process::id()));
             if db.execute("VACUUM INTO ?1",[backup.to_string_lossy().as_ref()]).is_ok() {
-                let _ = std::fs::rename(backup, dir.join("library-before-1.0.1.sqlite3"));
+                let _ = std::fs::rename(backup, dir.join("library-before-1.0.3.sqlite3"));
             }
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,source TEXT NOT NULL,name TEXT NOT NULL,folder TEXT NOT NULL,target TEXT NOT NULL);
@@ -470,11 +483,12 @@ fn main() {
         migrate_library(&db)?;
         db.execute_batch(activity::SCHEMA)?;
         db.execute_batch(backups::SCHEMA)?;
+        db.execute_batch(cleanup::SCHEMA)?;
         db.execute_batch(extras::SCHEMA)?;
         app.manage(Store { path, writes:Mutex::new(()), welcome:std::sync::atomic::AtomicBool::new(first) });
         live::start(app.handle().clone());
         Ok(())
-    }).invoke_handler(tauri::generate_handler![extras::recap,extras::open_link,extras::scan_log,live::overlay,live::live_read,live::fullscreen,live::fps_source,live::session_boost,backups::save_history,backups::save_action,first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
+    }).invoke_handler(tauri::generate_handler![cleanup::cleanup_plan,cleanup::cleanup_save,extras::recap,extras::open_link,extras::scan_log,live::overlay,live::live_read,live::fullscreen,live::fps_source,live::session_boost,backups::save_history,backups::save_action,first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
         .on_window_event(|w,e|{if w.label()=="main" && matches!(e,tauri::WindowEvent::Destroyed){live::release(w.app_handle());w.app_handle().exit(0);}})
         .run(tauri::generate_context!()).expect("NEXORA could not start");
 }

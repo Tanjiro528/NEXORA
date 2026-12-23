@@ -32,6 +32,11 @@ const assert=require("node:assert/strict"),path=require("node:path");
  case 'live_read':return {hotkey:true,sample:{name:"Orbit Test",id:game.id,start:1800000000,at:1800000060,metrics:{fps:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
  case 'save_history':return {plan:{folder:"C:\\Test",auto:false},rows:[]};
  case 'scan_log':return [{at:1800000060,phase:"finished",counts:{read:5,skipped:0,local:0,flagged:0},integrity:{total:1,changes:["Changed · test"]}}];
+ case 'cleanup_plan':return {rules:JSON.parse(localStorage.rules||'{"mode":"off","close":[],"keep":[]}'),available:4294967296,
+  labels:{chrome:'Google Chrome',spotify:'Spotify',slack:'Slack'},
+  apps:[{key:'chrome',token:'1:2:3',bytes:260000000},{key:'spotify',token:'3:4:5',bytes:130000000},{key:'slack',token:'7:8:9',bytes:90000000}]};
+ case 'cleanup_save':localStorage.rules=JSON.stringify(params.rules);return params.rules;
+ case 'launch':return "";
  case 'profile':return false;
  default:return null
  }}};
@@ -105,6 +110,35 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await page.reload();await click("Desktop");await click("Got it");
  await page.reload();await page.locator(".title-list").waitFor();
  assert.equal(await page.locator("dialog[open]").count(),0);
+ await page.setViewportSize({width:1100,height:780});
+ await click("System");
+ const mode=page.getByLabel("Before launching a game");
+ await mode.selectOption("review");
+ await page.getByLabel("Google Chrome rule").selectOption("close");
+ await page.getByLabel("Google Chrome rule").selectOption("keep");
+ await page.getByLabel("Spotify rule").selectOption("close");
+ await page.getByLabel("Slack rule").selectOption("close");
+ await page.getByRole("region",{name:"Background apps"}).scrollIntoViewIfNeeded();
+ await capture("cleanup103");
+ await page.reload();await click("System");await mode.waitFor();
+ assert.equal(await mode.inputValue(),"review");
+ assert.equal(await page.getByLabel("Google Chrome rule").inputValue(),"keep");
+ await click("Library");await click("▶ Play");
+ const modal=page.getByRole("dialog");
+ await modal.waitFor();
+ assert.equal(await modal.getByText("Google Chrome").count(),0);
+ await capture("review103");
+ await click("Cancel");
+ assert.equal(await page.evaluate(()=>window.calls.filter(([n])=>n==="launch").length),0);
+ await click("▶ Play");await click("Play without closing");
+ const launches=()=>page.evaluate(()=>window.calls.filter(([n])=>n==="launch").map(x=>x[1].cleanup));
+ assert.deepEqual(await launches(),[null]);
+ await click("▶ Play");await modal.getByRole("checkbox",{name:/Slack/}).uncheck();await click("Close selected & play");
+ assert.deepEqual((await launches())[1].items.map(a=>a.key),["spotify"]);
+ await click("System");await mode.selectOption("auto");await click("Library");await click("▶ Play");
+ await page.waitForFunction(()=>window.calls.filter(([n])=>n==="launch").length===3);
+ assert.deepEqual((await launches())[2].items.map(a=>a.key),["spotify","slack"]);
+ assert.equal(await modal.count(),0);
  await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await capture("hud101");
  const check=await page.evaluate(()=>({
  transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),
@@ -113,6 +147,6 @@ const assert=require("node:assert/strict"),path=require("node:path");
  input:getComputedStyle(document.querySelector(".hud")).pointerEvents}));
  assert.deepEqual(check,{transparent:true,fits:true,rows:1,input:"none"});
  assert.deepEqual(errors,[]);
- console.log("PASS — first-run layout choice, returning profile, persisted appearance, console grid and details, collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
+ console.log("PASS — cleanup review, cancel, skip, whitelist persistence, auto mode, first-run layout choice, returning profile, persisted appearance, console grid and details, collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
  }catch(e){console.error(e);process.exitCode=1}finally{await browser.close()}
 })();
