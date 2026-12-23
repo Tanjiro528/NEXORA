@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {ViewChoices,type Layout} from "./LibraryView";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 
 type Sample={id:string;name:string;start:number;at:number;metrics:Record<string,number|null>};
@@ -39,7 +40,7 @@ export function Hud(){
     <span>TIME <b>{Math.floor(mins/60)}:{String(mins%60).padStart(2,"0")}</b></span>
   </div>
 }
-export function Hub({visible,restore}:{visible:boolean;restore:(v:boolean)=>void}){
+export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:Layout)=>void;visible:boolean;restore:(v:boolean)=>void}){
   const live=useLive();
   const [theme,setTheme]=useState(read("theme")||themes[0]);
   const [accent,setAccent]=useState(read("accent"));
@@ -77,6 +78,10 @@ export function Hub({visible,restore}:{visible:boolean;restore:(v:boolean)=>void
     {warning&&<div className="nx-alert" role="alert">Temperature alert · {warning}</div>}
     {visible&&<div className="hub">
       <section className="power"><h2>Appearance</h2>
+      <h3>Library view</h3>
+      <ViewChoices layout={layout} change={change}/>
+      <p role="status">{layout==="console"?"Console":"Desktop"} view selected. Open Library to use it.</p>
+      <h3>Theme</h3>
       {themes.map(t=><button key={t} aria-pressed={theme===t} onClick={()=>{setTheme(t);setAccent("")}}>{t}</button>)}
       <label>Custom accent <input type="color" value={accent||"#86e9dc"} onChange={e=>setAccent(e.target.value)}/></label>
       <p>Press F5 to switch between fullscreen and windowed mode. In the fullscreen library, use the D-pad to select a game, A / Cross to play and B / Circle to exit.</p></section>

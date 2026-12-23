@@ -7,6 +7,7 @@ const steps = [
     ["Search and filter","Search by title or launcher. Star favourites and set Backlog or Completed beneath Play."]
   ]},
   {title:"Choose a game", controls:[
+    ["Library view","Choose Desktop or Console anytime in System → Appearance. In Console, select Details for scans, stats and settings."],
     ["Fullscreen","Press F5 to toggle fullscreen without leaving your current page. Escape returns to windowed mode."],
     ["Play","Start the selected game. Keep NEXORA open to record playtime."],
     ["Security scan","Compare files with the previous scan. Optional VirusTotal checks use file hashes."],

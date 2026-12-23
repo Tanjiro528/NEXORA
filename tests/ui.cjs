@@ -18,7 +18,10 @@ const assert=require("node:assert/strict"),path=require("node:path");
  window.__TAURI_INTERNALS__={invoke:async(name,params)=>{
  window.calls.push([name,params]);
  switch(name){
- case 'first_visit':return false;
+ case 'first_visit':{
+   const first=localStorage.getItem("newFixture")==="yes";
+   localStorage.removeItem("newFixture");return first;
+ }
  case 'library':return [game,{...game,id:"Steam/22",folder:"D:\\Games\\Echo",source:"Steam",name:"Echo Test"}];
  case 'discover':return [];
  case 'activity':return {total:1111,days:[],sessions:[{id:2,start:1800005000,seconds:600},{id:1,start:1800000000,seconds:511}],samples:Array.from({length:6},(_,i)=>({at:i,metrics:{cpu:22,gpu:params.session===1?88:96}}))};
@@ -68,6 +71,40 @@ const assert=require("node:assert/strict"),path=require("node:path");
  assert(await page.evaluate(()=>!window.calls.some(([n])=>["presence","friends","pending_updates"].includes(n))));
  await page.setViewportSize({width:760,height:560});await page.locator(".title-list").waitFor();await capture("small101");
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ // An existing installation went straight to Desktop. Now simulate a new profile.
+ await page.evaluate(()=>{localStorage.clear();localStorage.newFixture="yes"});
+ await page.reload();await see("Choose your library view");
+ assert.equal(await page.locator("dialog[open]").count(),0);
+ await capture("first102");
+ await click("Console");await click("Got it");
+ await page.reload();await page.locator(".cinema-grid").waitFor();
+ assert.equal(await page.getByText("Choose your library view").count(),0);
+ assert.equal(await page.locator("dialog[open]").count(),0);
+ await page.keyboard.press("ArrowRight");
+ await see("Play Echo Test");
+ await page.keyboard.press("F5");await see("Exit fullscreen · F5");
+ await capture("console102-small");
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.keyboard.press("Escape");await see("Fullscreen · F5");
+ await page.setViewportSize({width:1100,height:750});
+ await capture("console102");
+ await page.keyboard.press("ArrowLeft");await see("Play Orbit Test");
+ await page.keyboard.press("Enter");
+ assert(await page.evaluate(()=>window.calls.some(([name,p])=>name==="launch"&&p.id==="Manual/test")));
+ await page.evaluate(()=>{window.pad=15});await see("Play Echo Test");
+ await page.evaluate(()=>{window.pad=-1});
+ await click("Details");await page.locator("h1",{hasText:"Echo Test"}).waitFor();
+ await click("← Back to Console");await see("Play Echo Test");
+ await page.getByRole("searchbox").fill("No match");await click("Show all games");
+ await click("System");await btn("Desktop").scrollIntoViewIfNeeded();await capture("appearance102");await click("Desktop");
+ await click("Library");await page.locator(".title-list").waitFor();
+ await page.reload();await page.locator(".title-list").waitFor();
+ await click("System");await click("Console");await click("Library");await page.locator(".cinema-grid").waitFor();
+ await page.reload();await page.locator(".cinema-grid").waitFor();
+ await page.evaluate(()=>{localStorage.clear();localStorage.newFixture="yes"});
+ await page.reload();await click("Desktop");await click("Got it");
+ await page.reload();await page.locator(".title-list").waitFor();
+ assert.equal(await page.locator("dialog[open]").count(),0);
  await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await capture("hud101");
  const check=await page.evaluate(()=>({
  transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),
@@ -76,6 +113,6 @@ const assert=require("node:assert/strict"),path=require("node:path");
  input:getComputedStyle(document.querySelector(".hud")).pointerEvents}));
  assert.deepEqual(check,{transparent:true,fits:true,rows:1,input:"none"});
  assert.deepEqual(errors,[]);
- console.log("PASS — collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
+ console.log("PASS — first-run layout choice, returning profile, persisted appearance, console grid and details, collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
  }catch(e){console.error(e);process.exitCode=1}finally{await browser.close()}
 })();

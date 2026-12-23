@@ -14,6 +14,7 @@ type Reading = {cpu:number|null; ram:number|null; gpu:number|null; adapter:strin
 const empty:Reading = {cpu:null,ram:null,gpu:null,adapter:null};
 
 import {getCurrentWindow} from "@tauri-apps/api/window";
+import {WelcomeView,type Layout} from "./LibraryView";
 import {Hub,Hud} from "./Hub";
 import "./extras.css";
 
@@ -39,6 +40,13 @@ function App() {
     window.addEventListener("keydown",key,true);
     return()=>window.removeEventListener("keydown",key,true);
   },[fullscreen]);
+  const [layout,setLayout]=useState<Layout>(()=>localStorage.getItem("nx.libraryView")==="console"?"console":"desktop");
+  const [welcome,setWelcome]=useState<"loading"|"choose"|"ready">("loading");
+  function changeLayout(mode:Layout){
+    localStorage.setItem("nx.libraryView",mode);
+    setLayout(mode);
+    if(welcome==="choose"){setWelcome("ready");setTour(true)}
+  }
   const [tour,setTour]=useState(false);
   const [games,setGames] = useState<Game[]>([]);
   const [scanGame,setScanGame] = useState<Game|null>(null);
@@ -66,8 +74,11 @@ function App() {
     finally { setBusy(""); }
   }
   useEffect(()=>{
-    if (!native) { setNotice("Open NEXORA on Windows to access your local library."); return; }
-    void invoke<boolean>("first_visit").then(setTour).catch(()=>{});
+    if (!native) { setWelcome("ready"); setNotice("Open NEXORA on Windows to access your local library."); return; }
+    void invoke<boolean>("first_visit").then(first=>{
+      if(first&&!localStorage.getItem("nx.libraryView")){setIntro(false);setWelcome("choose")}
+      else setWelcome("ready");
+    }).catch(()=>setWelcome("ready"));
     void act("Discovering games",async()=>{
       await reload();
       setSaved(await invoke<boolean>("profile",{action:"status"}));
@@ -107,16 +118,18 @@ function App() {
     void act("Requesting launch",async()=>{try{await invoke("launch",{id:g.id})}catch(error){await reload();throw error}return "Launch requested for "+g.name+"."});
   }
   const disabled=!!busy || !native;
+  if(welcome==="choose")return <WelcomeView layout={layout} change={changeLayout}/>;
+  if(welcome==="loading")return <div className="intro"><div className="brand"><i/>NEXORA</div></div>;
   return <div className="shell">
     {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.1</span></header>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.2</span></header>
     <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
+    <Hub layout={layout} change={changeLayout} visible={section==="System"} restore={setSaved}/>
     <Updates visible={section==="System"}/>
-    <Hub visible={section==="System"} restore={setSaved}/>
     {section==="Dashboard"?<Dashboard games={games} revision={coverVersion} play={play} disabled={disabled} open={g=>{localStorage.setItem("library.selection",g.id);setSection("Library")}}/>:
     section==="Storage"?<Storage games={games} manage={setSettings}/>:
-    section==="Library"?<Library fullscreen={fullscreen} exit={()=>void toggleScreen()} games={games} disabled={disabled} revision={coverVersion}
+    section==="Library"?<Library layout={layout} fullscreen={fullscreen} exit={()=>void toggleScreen()} games={games} disabled={disabled} revision={coverVersion}
       refresh={()=>void act("Discovering games",refresh)}
       add={()=>void act("Choosing executable",async()=>{const added=await invoke<boolean>("add_game");await reload();return added?"Game added.":""})}
       launch={play}

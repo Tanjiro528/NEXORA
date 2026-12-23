@@ -2,11 +2,12 @@ import "./library.css";
 import {invoke} from "@tauri-apps/api/core";
 import {useEffect,useRef,useState} from "react";
 
+import {ConsoleView,type Layout} from "./LibraryView";
 import Activity from "./Activity";
 import {GamePage} from "./GamePage";
 import type {Game} from "./GameSettings";
 
-type Props={fullscreen:boolean;exit:()=>void;games:Game[];disabled:boolean;revision:number;refresh:()=>void;add:()=>void;launch:(g:Game)=>void;scan:(g:Game)=>void;settings:(g:Game)=>void};
+type Props={layout:Layout;fullscreen:boolean;exit:()=>void;games:Game[];disabled:boolean;revision:number;refresh:()=>void;add:()=>void;launch:(g:Game)=>void;scan:(g:Game)=>void;settings:(g:Game)=>void};
 type Entry={star?:boolean;status?:string};
 type Recent={id:string;at:number;seconds:number};
 const groups=["All games","Favourites","Recent","Backlog","Completed"];
@@ -48,9 +49,11 @@ export default function Library(p:Props){
   }
   function reset(){setQuery("");setProvider("All");setGroup("All games")}
   function select(id:string){setSelected(id);localStorage.setItem("library.selection",id)}
+  const [details,setDetails]=useState(false);
+  const consoleGrid=p.layout==="console"&&!details;
   const held=useRef("wait");
   useEffect(()=>{
-    if(!p.fullscreen){held.current="wait";return}
+    if(!p.fullscreen||consoleGrid){held.current="wait";return}
     const timer=setInterval(()=>{
       if(!document.hasFocus()||document.querySelector("dialog[open]")){held.current="wait";return}
       const pad=Array.from(navigator.getGamepads?.()||[]).find(v=>v?.connected&&v.mapping==="standard");
@@ -69,8 +72,18 @@ export default function Library(p:Props){
       held.current=action;
     },65);
     return()=>clearInterval(timer);
-  },[p,filtered,game]);
-  return <div className="library-layout"><aside className="library-rail"><div className="rail-heading"><h2>Library</h2><small>{p.games.length}</small></div>
+  },[p,filtered,game,consoleGrid]);
+  if(consoleGrid)return <ConsoleView games={filtered} selected={game} select={select} disabled={p.disabled}
+    play={p.launch} revision={p.revision} open={()=>setDetails(true)} exit={()=>{if(p.fullscreen)p.exit()}}
+    tools={<>
+      <input type="search" aria-label="Search games" value={query} placeholder="Search games" onChange={e=>setQuery(e.target.value)}/>
+      <select aria-label="Collection" value={group} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g}>{g}</option>)}</select>
+      <select aria-label="Filter by launcher" value={provider} onChange={e=>setProvider(e.target.value)}><option value="All">All launchers</option>{Array.from(new Set(p.games.map(g=>g.source))).map(v=><option key={v}>{v}</option>)}</select>
+      <button disabled={p.disabled} onClick={p.add}>＋ Add game</button><button disabled={p.disabled} onClick={p.refresh}>Refresh</button>
+    </>}
+    empty={<div className="console-empty"><h2>{p.games.length?"No matching games":"Build your library"}</h2>
+      {p.games.length?<button onClick={reset}>Show all games</button>:<p>Refresh to find installed games or choose Add game.</p>}</div>}/>;
+  return <div className="library-layout"><aside className="library-rail">{details&&<button onClick={()=>setDetails(false)}>← Back to Console</button>}<div className="rail-heading"><h2>Library</h2><small>{p.games.length}</small></div>
     <input aria-label="Search games" type="search" placeholder="Search your games" value={query} onChange={e=>setQuery(e.target.value)}/>
     <select aria-label="Filter by launcher" value={provider} onChange={e=>setProvider(e.target.value)}><option value="All">All launchers</option>{["Steam","Epic","GOG","Rockstar","Ubisoft","Manual"].map(v=><option key={v}>{v}</option>)}</select>
     <div className="shelves" role="group" aria-label="Collections">{groups.map(name=><button key={name} aria-pressed={group===name} onClick={()=>setGroup(name)}>{name}<span>{collection(name).length}</span></button>)}</div>
