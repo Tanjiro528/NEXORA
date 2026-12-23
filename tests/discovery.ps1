@@ -41,23 +41,6 @@ try {
     }
     if ($report.games.Count -ne 5 -or $report.warnings.Count -ne 1) { throw 'Unexpected discovery counts' }
     if (($report.games | Where-Object source -eq Epic).target -ne ('com.epicgames.launcher://apps/'+[uri]::EscapeDataString($install)+'?action=launch')) { throw 'Wrong Epic URI' }
-    $pending=Join-Path $PSScriptRoot '..\src-tauri\windows\pending.ps1'
-    if ((& $pending) -ne '[]') {throw 'Unexpected pending update'}
-    [IO.File]::AppendAllText("$second\steamapps\appmanifest_101.acf", [Environment]::NewLine+'"StateFlags" "6"')
-    if ((& $pending) -ne '["Steam/101"]') {throw 'Installed game requiring update was missed'}
-    function Invoke-RestMethod($Uri,$Headers,$TimeoutSec,$MaximumRedirection,$ErrorAction) {
-        if ($Headers['x-webapi-key'] -ne ('0'*32) -or $Uri.Contains('key=') -or $MaximumRedirection -ne 0) { throw 'Unexpected authentication or redirect' }
-        if ($Uri -match 'GetFriendList') {return @{friendslist=@{friends=@(@{steamid='76561198000000000'})}}}
-        if ($Uri -match 'GetPlayerSummaries') {return @{response=@{players=@(@{personaname='Test';personastate=1;gameextrainfo='Pilot'})}}}
-        throw 'Unexpected endpoint'
-    }
-    $prior=$env:NEXORA_TARGET
-    try {
-        $env:NEXORA_TARGET=@{key=('0'*32);account='76561198000000001'}|ConvertTo-Json -Compress
-        $friends=(& (Join-Path $PSScriptRoot '..\src-tauri\windows\friends.ps1')) | ConvertFrom-Json
-        if ($friends.name -ne 'Test' -or $friends.game -ne 'Pilot') {throw 'Unexpected friend list'}
-    } finally { $env:NEXORA_TARGET=$prior }
-    Write-Output 'Steam update and friends fixtures passed.'
     Write-Output 'Passed all five provider fixtures, incomplete install and malformed manifest checks.'
 } finally {
     $env:ProgramData=$oldData

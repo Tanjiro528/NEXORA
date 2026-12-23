@@ -26,21 +26,19 @@ const assert=require("node:assert/strict"),path=require("node:path");
  case 'monitor':return {cpu:null,gpu:null,ram:null};
  case 'recap':return [{id:game.id,seconds:3600,sessions:1}];
  case 'folder_size':return {bytes:500000,skipped:0};
- case 'live_read':return {hotkey:true,sample:{name:"Orbit Test",id:game.id,start:1800000000,at:1800000060,metrics:{gpu:96,gpuTemp:89}}};
- case 'pending_updates':return ["Steam/22"];
+ case 'live_read':return {hotkey:true,sample:{name:"Orbit Test",id:game.id,start:1800000000,at:1800000060,metrics:{fps:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
  case 'save_history':return {plan:{folder:"C:\\Test",auto:false},rows:[]};
  case 'scan_log':return [{at:1800000060,phase:"finished",counts:{read:5,skipped:0,local:0,flagged:0},integrity:{total:1,changes:["Changed · test"]}}];
  case 'profile':return false;
- case 'friends':return [{name:"Test friend",state:1,game:"Orbit Test"}];
  default:return null
  }}};
  });
  const btn=name=>page.getByRole('button',{name,exact:true});
  const click=async name=>btn(name).click();
  const see=async text=>page.getByText(text).first().waitFor();
- const capture=async name=>{if(process.env.NEXORA_TEST_OUTPUT)await page.screenshot({path:path.join(process.env.NEXORA_TEST_OUTPUT,name+'.png')})};
+ const capture=async name=>{if(process.env.NEXORA_TEST_OUTPUT)await page.screenshot({omitBackground:true,path:path.join(process.env.NEXORA_TEST_OUTPUT,name+'.png')})};
  await page.goto('http://localhost/');
- await see("Steam updates pending");
+ await page.locator(".title-list button").first().waitFor();
  await page.locator('.organize button').click();await page.locator('.organize select').selectOption("Completed");
  await page.reload();await page.locator('.organize select').waitFor();
  assert.equal(await page.locator('.organize select').inputValue(),"Completed");
@@ -54,17 +52,30 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await click('Dashboard');await see("1h 0m played");await click('Storage');await see("50% of measured");
  await click('System');await click("Violet");await page.getByLabel('Show overlay when').check();
  await see("Temperature alert");
- await page.getByText("Show friends in NEXORA").click();
- await page.getByLabel('SteamID64').fill("00000000000000000");await page.getByLabel('Web API key',{exact:true}).fill("test-only");await click("Load friends");await see("Test friend");
- assert.equal(await page.getByLabel('Web API key',{exact:true}).inputValue(),"");
- await click('Big Picture');await see("Controller connected");
- await page.evaluate(()=>{window.pad=15});await see("Play Echo Test");await page.evaluate(()=>{window.pad=-1});
- await capture("cinema-100");assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight));await page.keyboard.press("ArrowLeft");await see("Play Orbit Test");await page.keyboard.press("Escape");
+ assert.equal(await page.getByText(/discord|steam friends|big picture/i).count(),0);
+ await page.keyboard.press("F5");await see("Exit fullscreen · F5");
+ assert(await btn("Violet").isVisible());
+ await page.keyboard.press("F5");await see("Fullscreen · F5");
+ assert.deepEqual(await page.evaluate(()=>window.calls.filter(x=>x[0]==="fullscreen").map(x=>x[1].enabled)),[true,false]);
  await click('Library');
- await page.setViewportSize({width:760,height:560});await page.locator(".title-list").waitFor();await capture("small100");
+ await click("Fullscreen · F5");await see("Exit fullscreen · F5");
+ await page.waitForFunction(()=>document.hasFocus());
+ await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,150)));
+ await page.evaluate(()=>{window.pad=15});
+ await page.locator("h1",{hasText:"Echo Test"}).waitFor();await page.evaluate(()=>{window.pad=-1});
+ await page.keyboard.press("Escape");await see("Fullscreen · F5");
+ assert.equal(await page.locator("h1").innerText(),"Echo Test");
+ assert(await page.evaluate(()=>!window.calls.some(([n])=>["presence","friends","pending_updates"].includes(n))));
+ await page.setViewportSize({width:760,height:560});await page.locator(".title-list").waitFor();await capture("small101");
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:350,height:162});await page.locator(".hud").waitFor();await see("89°C");await capture("hud100");
+ await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await capture("hud101");
+ const check=await page.evaluate(()=>({
+ transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),
+ fits:document.querySelector(".hud").scrollWidth<=innerWidth && document.querySelector(".hud").scrollHeight<=innerHeight,
+ rows:new Set([...document.querySelectorAll(".hud span")].map(x=>x.getBoundingClientRect().top)).size,
+ input:getComputedStyle(document.querySelector(".hud")).pointerEvents}));
+ assert.deepEqual(check,{transparent:true,fits:true,rows:1,input:"none"});
  assert.deepEqual(errors,[]);
- console.log("PASS — collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, Steam updates, friends, alerts, controller, fullscreen, keyboard, small window and HUD");
+ console.log("PASS — collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
  }catch(e){console.error(e);process.exitCode=1}finally{await browser.close()}
 })();

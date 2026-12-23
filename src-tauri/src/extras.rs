@@ -1,4 +1,4 @@
-use super::{connect, msg, script, Result, Store};
+use super::{connect, msg, Result, Store};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, process::Command};
@@ -98,33 +98,9 @@ fn month_rows(db: &Connection, month: &str) -> Result<Vec<Value>> {
 }
 
 #[tauri::command]
-pub async fn friends(account: String, key: String) -> Result<Value> {
-    if account.len() != 17
-        || !account.bytes().all(|c| c.is_ascii_digit())
-        || key.len() != 32
-        || !key.bytes().all(|c| c.is_ascii_hexdigit())
-    {
-        return Err("Check your SteamID64 and Web API key.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        let data = script(
-            include_str!("../windows/friends.ps1"),
-            &json!({"account":account,"key":key}).to_string(),
-        )
-        .map_err(|_| {
-            "Steam could not return friends. Check your connection, privacy settings and key."
-        })?;
-        serde_json::from_str(&data).map_err(|_| "Steam returned an unreadable response.".into())
-    })
-    .await
-    .map_err(msg)?
-}
-#[tauri::command]
 pub fn open_link(kind: String) -> Result<()> {
     let url = match kind.as_str() {
         "issues" => "https://github.com/Tanjiro528/NEXORA/issues/new",
-        "downloads" => "steam://open/downloads",
-        "friends" => "steam://open/friends",
         _ => return Err("Unknown destination".into()),
     };
     Command::new(
@@ -137,15 +113,6 @@ pub fn open_link(kind: String) -> Result<()> {
     .spawn()
     .map_err(msg)?;
     Ok(())
-}
-#[tauri::command]
-pub async fn pending_updates() -> Result<Vec<String>> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let data = script(include_str!("../windows/pending.ps1"), "")?;
-        serde_json::from_str(&data).map_err(msg)
-    })
-    .await
-    .map_err(msg)?
 }
 #[test]
 fn changes_and_months() {

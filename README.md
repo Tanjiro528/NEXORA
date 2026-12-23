@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.0 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.1 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -89,7 +89,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/discovery.ps
 The discovery tests simulate five store registrations, a second Steam library, an incomplete install and a malformed manifest. They use temporary files and simulated registry reads. The GitHub Actions workflow builds the Windows installer on pushes and pull requests. A live release check should cover official title handoff, manual add and relaunch, authenticated VirusTotal reporting, and switching/restoring an existing High performance plan on compatible hardware.
 
 
-For the optional UI suite, build the frontend, make Playwright available to Node and install Microsoft Edge. Run `node tests/ui.cjs` from the repository root. It uses simulated hardware, accounts and games. The PowerShell tests include a simulated Steam update and mock friends response. Real controllers, game-specific sensors, cloud transfers, Discord and Steam accounts require a separate live check.
+For the optional UI suite, build the frontend, make Playwright available to Node and install Microsoft Edge. Run `node tests/ui.cjs` from the repository root. It uses simulated hardware, accounts and games. Real controllers, game-specific sensors and cloud transfers require a separate live check.
 
 ## Windows Setup EXE
 
@@ -99,13 +99,13 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
-## Version 1.0.0
+## Version 1.0.1
 
 ### Game night
 
-In **Big Picture**, select a game with a standard mapped gamepad (D-pad or left stick), press A or Cross to play, and B or Circle to exit. Keyboard equivalents are arrows, Enter and Escape. Click a card then Play with a mouse. Windows must recognize the controller. Game settings has separate cover and banner controls. System offers four themes and a colour picker. The splash respects reduced motion.
+Press **F5** or click **Fullscreen** to expand the current launcher page. F5 again or Escape returns to windowed mode. Escape closes an open dialog first. In the fullscreen Library, use the D-pad or left stick to select a title, A or Cross to play and B or Circle to exit fullscreen. Windows must recognize the controller as a standard gamepad. Game settings has separate cover and banner controls. System offers four themes and a colour picker. The splash respects reduced motion.
 
-**Alt + N** toggles a click-through overlay for windowed or borderless games. If another app owns the shortcut, use System → Toggle overlay. Exclusive fullscreen may hide it. Launch through NEXORA and leave it running. The last detected game supplies the session name and the readings are sampled about every 12 seconds. They expire after 32 seconds. Optional [PresentMon](https://github.com/GameTechDev/PresentMon) CSV input reads the selected local file only for this run. Capture to a continuously updated CSV containing ProcessID and FrameTime or MsBetweenPresents. The displayed rate averages up to 60 intervals for the matching process and swap chain. Missing or stale input yields a dash.
+**Alt + N** toggles a transparent, click-through row of metrics for windowed or borderless games. If another app owns the shortcut, use System → Toggle overlay. Exclusive fullscreen may hide it. Launch through NEXORA and leave it running. The last detected game supplies the session name and the readings are sampled about every 12 seconds. They expire after 32 seconds. Optional [PresentMon](https://github.com/GameTechDev/PresentMon) CSV input reads the selected local file only for this run. Capture to a continuously updated CSV containing ProcessID and FrameTime or MsBetweenPresents. The displayed rate averages up to 60 intervals for the matching process and swap chain. Missing or stale input yields a dash.
 
 Smart booster is off by default. When enabled it requests the installed High performance plan after game detection and restores a plan it changed when samples expire or on normal exit. After a crash, check System → Restore previous settings. A manual plan is independent. Optional temperature reminders require reported sensors and use your own thresholds. They have no control over the hardware. Performance review compares whole-system utilization across sessions. It gives hints, not a hardware diagnosis.
 
@@ -113,10 +113,9 @@ Dashboard includes calendar month totals, sessions and the five most played titl
 
 ### Checks and connections
 
+Steam game discovery and official launches remain available. There are no social account connections or Steam download notices.
+
 - Security scan keeps the latest 20 reports per title in local SQLite. Each complete local pass replaces that folder's comparison inventory of paths and SHA-256 hashes. Skipped files prevent replacement. Reports count file differences and list up to 100 examples. Check again after updates. Changes alone do not identify malware.
-- Steam updates are read from installed Steam manifest flags at startup and every five minutes. Use Steam Downloads to install them. No game patches are installed by NEXORA.
-- Open Steam Friends directly or request an in-app snapshot using your own SteamID64 and Web API key. The [Steam friends API](https://partner.steamgames.com/doc/webapi/ISteamUser) may withhold private lists. The key is sent to Steam via the [authentication header](https://partner.steamgames.com/doc/webapi_overview/auth) and discarded after the request. NEXORA saves the SteamID locally.
-- Enable [Discord Rich Presence](https://docs.discord.com/developers/topics/rpc) only to share tracked game titles. Supply a Discord application ID and run the desktop client. Disconnect to close the local connection. No Discord token is required.
 - **Report a bug** opens a GitHub issue form for review. It does not submit anything.
 - **Cloud folder sync** is opt-in per game. Choose a dedicated private folder managed by an existing sync app. The current and future snapshots are copied as plain files. Keep the folder fully local without links or cloud placeholders. Verify remote completion in the provider's app. On another PC download the entire NEXORA-<timestamp> folder to a regular local folder, then use **Import synced snapshot** and **Restore copy**. No automatic overwrite or merging occurs. A conflicting version stops sync. Disconnecting retains existing copies. Changing the save folder disables both automatic backup and mirroring.
 
@@ -136,4 +135,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.0-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.1-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

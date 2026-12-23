@@ -1,12 +1,12 @@
 import "./library.css";
 import {invoke} from "@tauri-apps/api/core";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 
 import Activity from "./Activity";
 import {GamePage} from "./GamePage";
 import type {Game} from "./GameSettings";
 
-type Props={games:Game[];disabled:boolean;revision:number;refresh:()=>void;add:()=>void;launch:(g:Game)=>void;scan:(g:Game)=>void;settings:(g:Game)=>void};
+type Props={fullscreen:boolean;exit:()=>void;games:Game[];disabled:boolean;revision:number;refresh:()=>void;add:()=>void;launch:(g:Game)=>void;scan:(g:Game)=>void;settings:(g:Game)=>void};
 type Entry={star?:boolean;status?:string};
 type Recent={id:string;at:number;seconds:number};
 const groups=["All games","Favourites","Recent","Backlog","Completed"];
@@ -48,6 +48,28 @@ export default function Library(p:Props){
   }
   function reset(){setQuery("");setProvider("All");setGroup("All games")}
   function select(id:string){setSelected(id);localStorage.setItem("library.selection",id)}
+  const held=useRef("wait");
+  useEffect(()=>{
+    if(!p.fullscreen){held.current="wait";return}
+    const timer=setInterval(()=>{
+      if(!document.hasFocus()||document.querySelector("dialog[open]")){held.current="wait";return}
+      const pad=Array.from(navigator.getGamepads?.()||[]).find(v=>v?.connected&&v.mapping==="standard");
+      if(!pad){held.current="wait";return}
+      const down=(i:number)=>pad.buttons[i]?.pressed;
+      const x=pad.axes[0]||0,y=pad.axes[1]||0;
+      const action=down(1)?"exit":down(0)?"play":down(12)||down(14)||x<-.55||y<-.55?"prev":down(13)||down(15)||x>.55||y>.55?"next":"";
+      if(action&&!held.current){
+        if(action==="exit")p.exit();
+        else if(action==="play"){if(game&&!p.disabled)p.launch(game)}
+        else if(game){
+          const next=filtered[filtered.indexOf(game)+(action==="prev"?-1:1)];
+          if(next){select(next.id);requestAnimationFrame(()=>document.querySelector(".title-list [aria-current]")?.scrollIntoView({block:"nearest"}))}
+        }
+      }
+      held.current=action;
+    },65);
+    return()=>clearInterval(timer);
+  },[p,filtered,game]);
   return <div className="library-layout"><aside className="library-rail"><div className="rail-heading"><h2>Library</h2><small>{p.games.length}</small></div>
     <input aria-label="Search games" type="search" placeholder="Search your games" value={query} onChange={e=>setQuery(e.target.value)}/>
     <select aria-label="Filter by launcher" value={provider} onChange={e=>setProvider(e.target.value)}><option value="All">All launchers</option>{["Steam","Epic","GOG","Rockstar","Ubisoft","Manual"].map(v=><option key={v}>{v}</option>)}</select>

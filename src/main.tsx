@@ -14,16 +14,31 @@ type Reading = {cpu:number|null; ram:number|null; gpu:number|null; adapter:strin
 const empty:Reading = {cpu:null,ram:null,gpu:null,adapter:null};
 
 import {getCurrentWindow} from "@tauri-apps/api/window";
-import {Hub,Cinema,Hud} from "./Hub";
+import {Hub,Hud} from "./Hub";
 import "./extras.css";
 
 function App() {
-  const [cinema,setCinema]=useState(false);
+  const [fullscreen,setFullscreen]=useState(false);
   const [intro,setIntro]=useState(()=>!sessionStorage.intro);
   useEffect(()=>{sessionStorage.intro="1";const timer=setTimeout(()=>setIntro(false),850);return()=>clearTimeout(timer)},[]);
-  async function big(enabled:boolean){
-    try{await invoke("fullscreen",{enabled});setCinema(enabled)}catch{setNotice("Fullscreen unavailable.")}
+  const switching=React.useRef(false);
+  async function toggleScreen(){
+    if(switching.current)return;
+    switching.current=true;
+    try{await invoke("fullscreen",{enabled:!fullscreen});setFullscreen(!fullscreen)}
+    catch{setNotice("Fullscreen unavailable.")}
+    finally{switching.current=false}
   }
+  useEffect(()=>{
+    function key(e:KeyboardEvent){
+      if(e.key==="F5" || (e.key==="Escape"&&fullscreen&&!document.querySelector("dialog[open]"))){
+        e.preventDefault();
+        if(!e.repeat)void toggleScreen();
+      }
+    }
+    window.addEventListener("keydown",key,true);
+    return()=>window.removeEventListener("keydown",key,true);
+  },[fullscreen]);
   const [tour,setTour]=useState(false);
   const [games,setGames] = useState<Game[]>([]);
   const [scanGame,setScanGame] = useState<Game|null>(null);
@@ -94,14 +109,14 @@ function App() {
   const disabled=!!busy || !native;
   return <div className="shell">
     {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
-    {!cinema&&<header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button onClick={()=>void big(true)}>Big Picture</button></nav><span className="version">v1.0.0</span></header>}
-    <main className={!cinema&&section==="Library"?"library-main":""}>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.1</span></header>
+    <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
-    <Updates visible={!cinema&&section==="System"}/>
-    <Hub visible={!cinema&&section==="System"} games={games} restore={setSaved}/>
-    {cinema?<Cinema games={games} disabled={disabled} revision={coverVersion} close={()=>void big(false)} play={play}/>:section==="Dashboard"?<Dashboard games={games} revision={coverVersion} play={play} disabled={disabled} open={g=>{localStorage.setItem("library.selection",g.id);setSection("Library")}}/>:
+    <Updates visible={section==="System"}/>
+    <Hub visible={section==="System"} restore={setSaved}/>
+    {section==="Dashboard"?<Dashboard games={games} revision={coverVersion} play={play} disabled={disabled} open={g=>{localStorage.setItem("library.selection",g.id);setSection("Library")}}/>:
     section==="Storage"?<Storage games={games} manage={setSettings}/>:
-    section==="Library"?<Library games={games} disabled={disabled} revision={coverVersion}
+    section==="Library"?<Library fullscreen={fullscreen} exit={()=>void toggleScreen()} games={games} disabled={disabled} revision={coverVersion}
       refresh={()=>void act("Discovering games",refresh)}
       add={()=>void act("Choosing executable",async()=>{const added=await invoke<boolean>("add_game");await reload();return added?"Game added.":""})}
       launch={play}

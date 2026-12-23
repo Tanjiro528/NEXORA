@@ -2,7 +2,7 @@ use super::{msg, profile, Game, Result, Store};
 use serde_json::{json, Value};
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom, Write},
+    io::{Read, Seek, SeekFrom},
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -18,7 +18,6 @@ pub struct Live {
     pub hotkey: AtomicBool,
     csv: Mutex<Option<PathBuf>>,
     boost: Mutex<bool>,
-    discord: Mutex<Option<(String, File)>>,
 }
 pub fn sample(app: &AppHandle, g: &Game, token: &str, metrics: &mut Value, now: i64, session: i64) {
     let live = app.state::<Live>();
@@ -175,15 +174,20 @@ pub async fn overlay(app: AppHandle, visible: Option<bool>) -> Result<()> {
         let w = WebviewWindowBuilder::new(&app, "hud", WebviewUrl::App("index.html".into()))
             .title("NEXORA • Live")
             .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .focusable(false)
+            .visible(false)
             .always_on_top(true)
             .focused(false)
             .skip_taskbar(true)
             .resizable(false)
-            .inner_size(350., 162.)
+            .inner_size(640., 30.)
             .position(12., 12.)
             .build()
             .map_err(msg)?;
-        w.set_ignore_cursor_events(true).map_err(msg)
+        w.set_ignore_cursor_events(true).map_err(msg)?;
+        w.show().map_err(msg)
     } else {
         Ok(())
     }
@@ -196,9 +200,6 @@ pub fn start(app: AppHandle) {
         let state = cleanup.state::<Live>();
         if current(&state).is_none() {
             release(&cleanup);
-            if let Ok(mut pipe) = state.discord.lock() {
-                *pipe = None;
-            }
         }
     });
     std::thread::spawn(move || {
@@ -219,82 +220,6 @@ pub fn start(app: AppHandle) {
             }
         }
     });
-}
-
-fn packet(f: &mut File, op: u32, v: Value) -> Result<()> {
-    let bytes = v.to_string().into_bytes();
-    for block in [
-        &op.to_le_bytes()[..],
-        &(bytes.len() as u32).to_le_bytes(),
-        &bytes,
-    ] {
-        f.write_all(block).map_err(msg)?
-    }
-    Ok(())
-}
-fn reply(f: &mut File) -> Result<Value> {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::System::Pipes::PeekNamedPipe;
-    let start = Instant::now();
-    let mut bytes = Vec::new();
-    let mut size = 8;
-    while start.elapsed() < Duration::from_secs(3) {
-        let mut ready = 0;
-        if unsafe {
-            PeekNamedPipe(
-                f.as_raw_handle(),
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                &mut ready,
-                std::ptr::null_mut(),
-            )
-        } == 0
-        {
-            break;
-        }
-        let n = (ready as usize).min(size - bytes.len());
-        if n == 0 {
-            std::thread::sleep(Duration::from_millis(30));
-            continue;
-        }
-        let pos = bytes.len();
-        bytes.resize(pos + n, 0);
-        f.read_exact(&mut bytes[pos..]).map_err(msg)?;
-        if bytes.len() == 8 {
-            size = 8 + u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-            if size > 131072 {
-                break;
-            }
-        }
-        if bytes.len() == size {
-            let v: Value = serde_json::from_slice(&bytes[8..]).map_err(msg)?;
-            if v["evt"] == "ERROR" {
-                return Err("Discord declined Rich Presence. Check the application ID.".into());
-            }
-            return Ok(v);
-        }
-    }
-    Err("Discord did not confirm the request.".into())
-}
-#[tauri::command]
-pub async fn presence(app: AppHandle, client: String) -> Result<String> {
-    tauri::async_runtime::spawn_blocking(move||{
- let live=app.state::<Live>();let mut slot=live.discord.lock().map_err(msg)?;
- let sample=current(&live);
- if client.is_empty()||sample.is_none(){*slot=None;return Ok("Presence off".into())}
- if !(15..=22).contains(&client.len())||!client.bytes().all(|c|c.is_ascii_digit()){return Err("Enter a Discord application ID.".into())}
- let s=sample.unwrap();let key=format!("{}:{}",client,s["id"]);
- if slot.as_ref().is_some_and(|x|x.0==key){return Ok("Connected".into())}
- *slot=None;
- let mut pipe=(0..10).find_map(|i|File::options().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{i}")).ok()).ok_or("Open the Discord desktop app.")?;
- packet(&mut pipe,0,json!({"v":1,"client_id":client}))?;
- if reply(&mut pipe)?["evt"]!="READY"{return Err("Discord is not ready.".into())}
- let mut name=String::new();for ch in s["name"].as_str().unwrap_or("").chars(){if name.len()+ch.len_utf8()>118{break}name.push(ch)}
- packet(&mut pipe,1,json!({"cmd":"SET_ACTIVITY","nonce":"nexora","args":{"pid":std::process::id(),"activity":{"details":format!("Playing {name}")}}}))?;
- if reply(&mut pipe)?["nonce"]!="nexora"{return Err("Presence unconfirmed.".into())}
- *slot=Some((key,pipe));Ok("Connected".into())
- }).await.map_err(msg)?
 }
 
 #[test]

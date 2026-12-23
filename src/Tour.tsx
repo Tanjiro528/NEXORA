@@ -7,7 +7,7 @@ const steps = [
     ["Search and filter","Search by title or launcher. Star favourites and set Backlog or Completed beneath Play."]
   ]},
   {title:"Choose a game", controls:[
-    ["Big Picture","Browse fullscreen with arrow keys or a standard gamepad. Press Escape or B to exit."],
+    ["Fullscreen","Press F5 to toggle fullscreen without leaving your current page. Escape returns to windowed mode."],
     ["Play","Start the selected game. Keep NEXORA open to record playtime."],
     ["Security scan","Compare files with the previous scan. Optional VirusTotal checks use file hashes."],
     ["Settings","Change artwork, choose a save folder, enable pre-launch backups or restore a copy."]
@@ -18,7 +18,7 @@ const steps = [
     ["Storage","Review folder sizes. Manage opens the selected game’s settings."]
   ]},
   {title:"Set up your system", controls:[
-    ["System","Personalize colours, set alerts or connect optional Steam and Discord features."],
+    ["System","Personalize colours, set alerts or toggle the transparent performance overlay."],
     ["Power profile","Switch to High performance when supported. Restore your previous plan after playing."],
     ["Lightweight mode","Pause hardware sampling while keeping playtime tracking active."],
     ["Software updates","Check a configured release source for a verified installer."]
