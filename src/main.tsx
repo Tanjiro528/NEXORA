@@ -83,7 +83,7 @@ function App() {
   }
   const disabled=!!busy || !native;
   return <div className="shell">
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}</nav><span className="version">v0.6.2</span></header>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}</nav><span className="version">v0.7.0</span></header>
     <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
     <Updates visible={section==="System"}/>

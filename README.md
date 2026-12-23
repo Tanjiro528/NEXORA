@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 0.6.2 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 0.7.0 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -97,7 +97,13 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
-## Version 0.6.2
+## Version 0.7.0
+
+Star a game in Library and assign Backlog or Completed separately. Recent shows up to ten matching titles with recorded playtime. Collections use local WebView storage alongside custom descriptions.
+
+In Game settings, choose a dedicated local save folder while the game is closed. The first snapshot is immediate. Optional pre-launch backup verifies the latest copy and skips unchanged files. A failure pauses launch until you resolve the problem or disable automatic backup. Changing the folder resets automatic backup. Verify free space first. Each changed snapshot is a full copy and older copies remain until removed manually.
+
+Snapshots live under %LOCALAPPDATA%\app.nexora.launcher\Save backups. Keep library.sqlite3 with your backups for version history. Restore copy verifies the snapshot and creates a new subfolder at the selected destination. Close the game and review cloud sync before manually copying restored files into the original location. Older uninstall-only backups remain separate and can be accessed in Explorer.
 
 New profiles see a four-step welcome dialog. Next and Back move through it. Got it or Escape closes it. The presence of an existing games table identifies returning users. A fresh profile uses the same data location across later updates.
 
@@ -107,4 +113,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-0.6.2-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-0.7.0-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

@@ -106,12 +106,21 @@ pub async fn choose_artwork(app: tauri::AppHandle, id: String) -> Result<Option<
     Ok(Some(cover))
 }
 
-fn digest(path: &Path) -> io::Result<Vec<u8>> {
+pub(super) fn digest(path: &Path) -> io::Result<Vec<u8>> {
     let mut hash = Sha256::new();
     io::copy(&mut fs::File::open(path)?, &mut hash)?;
     Ok(hash.finalize().to_vec())
 }
-fn copy_saves(source: &Path, dest: &Path) -> Result<u64> {
+pub(super) fn copy_saves(source: &Path, dest: &Path) -> Result<u64> {
+    let source = source.canonicalize().map_err(msg)?;
+    let dest = dest.canonicalize().map_err(msg)?;
+    if dest.starts_with(&source) || source.starts_with(&dest) {
+        return Err("Choose separate save and backup folders.".into());
+    }
+    copy_tree(&source, &dest, 0)
+}
+fn copy_tree(source: &Path, dest: &Path, depth: usize) -> Result<u64> {
+    if depth > 64 { return Err("Choose a less deeply nested folder.".into()); }
     let mut count = 0;
     for entry in fs::read_dir(source).map_err(|_| "Cannot read the selected save folder.")? {
         let entry = entry.map_err(|_| "Cannot list a save file.")?;
@@ -123,7 +132,7 @@ fn copy_saves(source: &Path, dest: &Path) -> Result<u64> {
         }
         if meta.is_dir() {
             fs::create_dir(&out).map_err(msg)?;
-            count += copy_saves(&src, &out)?
+            count += copy_tree(&src, &out, depth + 1)?
         } else if meta.is_file() {
             fs::copy(&src, &out).map_err(msg)?;
             if digest(&src).map_err(msg)? != digest(&out).map_err(msg)? {

@@ -17,3 +17,34 @@
 @media(max-width:850px){.library-rail{padding:16px 9px}.fit{padding:12px}.fit th,.fit td{padding:8px 4px;font-size:12px}.game-actions button{padding:8px 11px}}
 
 .week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:18px 0 10px;text-align:center}.week-chart span,.week-chart small{font:12px Consolas,monospace;color:#bdd2df}.bar-track{height:76px;background:#202f40;position:relative;margin:5px auto;width:65%;border-bottom:1px solid #566477}.bar-track i{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(#75daca,#649bc4);border-radius:3px 3px 0 0}.fit hr{border:0;border-top:1px solid #354253;margin:22px 0}.spark{display:block;width:100%;min-width:54px;max-width:150px;height:26px;color:#92ead8}.fit summary{cursor:pointer;color:#abdedb}.about-game p{max-width:80ch}.settings-panel textarea{display:block;width:100%;margin:8px 0;padding:8px;font:inherit;color:inherit;background:#151c29;border:1px solid #536174;border-radius:4px}
+
+/* Game collections */
+.library-rail{position:sticky;top:0;align-self:start;height:calc(100vh - 102px);min-height:465px;background:linear-gradient(165deg,#1e263b,#101824 68%);gap:9px}
+.library-rail .title-list{min-height:50px;max-height:none;margin:0 -5px;scrollbar-width:thin}
+.rail-heading small,.shelves span{color:#92deda;font:12px Consolas,monospace}
+.shelves{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding-bottom:12px;border-bottom:1px solid #334258}
+.shelves button{display:flex;align-items:center;justify-content:space-between;padding:7px;font-size:12px;font-weight:500;background:#202b40;border-color:#334259;color:#c1cde0}
+.shelves button:first-child{grid-column:1/-1}
+.shelves button[aria-pressed=true]{background:#253e4e;border-color:#57b3be;color:#cafffa}
+.title-list button{display:flex;align-items:center;gap:9px;padding:9px;overflow-wrap:anywhere}
+.title-list button[aria-current]{background:linear-gradient(110deg,#263f51,#302c4d);border-color:#4f6378}
+.monogram{display:grid;place-items:center;flex:none;width:30px;height:36px;border-radius:5px;color:#d9fff9;background:linear-gradient(145deg,#23646e,#38365e);font-size:17px}
+.title-list b,.organize button[aria-pressed=true]{color:#ffda8c}
+.title-list b{margin-left:auto}
+.rail-tools{display:grid;grid-template-columns:1fr 1fr}
+.rail-tools button{padding:8px 3px}
+.rail-tools button:first-child{background:#363057;border-color:#7565ac}
+.game-actions{flex-wrap:wrap;background:linear-gradient(100deg,#192f40,#252844);border:0}
+.organize{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:0 clamp(16px,3vw,44px) 14px;background:linear-gradient(100deg,#192f40,#252844);border-bottom:1px solid #414763}
+.organize button,.organize select{font-size:13px;background:#151f30;border:1px solid #465270;padding:7px 10px;border-radius:6px;color:#c9d7e8}
+.organize small{color:#b2bfd6;font-size:12px;margin-left:auto}
+.save-center button{margin:3px 7px 3px 0}
+.save-center label{display:block}
+.save-center summary{cursor:pointer;color:#93e7e1}
+.save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:10px 0;border-top:1px solid #474058}
+.save-row button{flex:none}
+.save-row small,.save-location{display:block;overflow-wrap:anywhere;color:#b8c6d9}
+.save-location{background:#101a26;border-radius:7px;padding:10px}
+@media(max-width:920px){.shelves button{font-size:11px;padding:6px 4px}.rail-tools button{font-size:11px}}
+@media(max-height:650px){.library-rail{gap:5px;padding-block:10px}.shelves{padding-bottom:5px}}
+.game-hero{background:linear-gradient(90deg,#0d203d8a,transparent 70%),url("./horizon.svg") center 44%/cover}.game-hero img{background:#132031}

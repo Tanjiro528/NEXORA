@@ -4,6 +4,7 @@ mod activity;
 mod overview;
 use activity::{sampling_mode, store_page};
 mod manage;
+mod backups;
 use manage::{artwork, backup_saves, choose_artwork, manage_game};
 mod security;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -276,6 +277,7 @@ async fn launch(app: tauri::AppHandle, id: String) -> Result<()> {
             "Game files are missing. Reconnect the drive or restore the game, then refresh.".into(),
         );
     }
+    backups::before_launch(app.clone(),id.clone()).await?;
     let mut watched = g.clone();
     match g.source.as_str() {
         "Steam" | "Epic" | "Ubisoft" => {
@@ -454,10 +456,10 @@ fn main() {
         let db = Connection::open(&path)?;
         db.busy_timeout(std::time::Duration::from_secs(10))?;
         let first = is_new_library(&db)?;
-        if path.metadata()?.len()>0 && !dir.join("library-before-0.6.1.sqlite3").exists() {
+        if path.metadata()?.len()>0 && !dir.join("library-before-0.7.0.sqlite3").exists() {
             let backup = dir.join(format!("backup-{}.tmp",std::process::id()));
             if db.execute("VACUUM INTO ?1",[backup.to_string_lossy().as_ref()]).is_ok() {
-                let _ = std::fs::rename(backup, dir.join("library-before-0.6.1.sqlite3"));
+                let _ = std::fs::rename(backup, dir.join("library-before-0.7.0.sqlite3"));
             }
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,source TEXT NOT NULL,name TEXT NOT NULL,folder TEXT NOT NULL,target TEXT NOT NULL);
@@ -465,9 +467,10 @@ fn main() {
             CREATE TABLE IF NOT EXISTS profile(id INTEGER PRIMARY KEY CHECK(id=1),prior TEXT NOT NULL);")?;
         migrate_library(&db)?;
         db.execute_batch(activity::SCHEMA)?;
+        db.execute_batch(backups::SCHEMA)?;
         app.manage(Store { path, writes:Mutex::new(()), welcome:std::sync::atomic::AtomicBool::new(first) });
         Ok(())
-    }).invoke_handler(tauri::generate_handler![first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
+    }).invoke_handler(tauri::generate_handler![backups::save_history,backups::save_action,first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
         .run(tauri::generate_context!()).expect("NEXORA could not start");
 }
 

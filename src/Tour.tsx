@@ -4,12 +4,12 @@ const steps = [
   {title:"Build your library", controls:[
     ["＋ Add game","Pick a trusted .exe, .bat or .cmd file on your PC."],
     ["Refresh games","Find installed store games and check for missing files. Reconnect an offline drive and refresh to see its games again."],
-    ["Search and filter","Type a title or choose a launcher to narrow the list."]
+    ["Search and filter","Search by title or launcher. Star favourites and set Backlog or Completed beneath Play."]
   ]},
   {title:"Choose a game", controls:[
     ["Play","Start the selected game. Keep NEXORA open to record playtime."],
     ["Security scan","Check the game folder locally or use a VirusTotal key to look up file fingerprints."],
-    ["Settings","Change the cover or description, back up saves or open uninstall options."]
+    ["Settings","Change artwork, choose a save folder, enable pre-launch backups or restore a copy."]
   ]},
   {title:"Review your sessions", controls:[
     ["Dashboard","Switch between 7 and 30 days of playtime. Select a recent game to open its page."],

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import SaveBackups from './SaveBackups';
 import {invoke} from "@tauri-apps/api/core";
 
 export type Game = {id:string; name:string; source:string; folder:string};
@@ -31,6 +32,7 @@ export default function GameSettings({game,close,revision,changed}:{game:Game;cl
     <button disabled={!!busy} onClick={()=>void run("Choosing picture",async()=>{const value=await invoke<string|null>("choose_artwork",{id:game.id});if(value)changed();return value?"Picture saved.":""})}>Choose picture</button>
     <section><label>Custom description<textarea rows={3} maxLength={1200} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add your own description"/></label><button disabled={!!busy} onClick={()=>{localStorage.setItem("game.description."+game.id,description.trim());changed();setNotice("Description saved.")}}>Save description</button></section>
     {game.source==="Manual" && /\.(bat|cmd)$/i.test(game.id) && <section><h3>Playtime and statistics</h3><p>Game windows started by this script are tracked automatically. For a game opened through a separate launcher, you can select its executable here.</p><button disabled={!!busy} onClick={()=>void run("Choosing game executable",async()=>{const path=await invoke<string|null>("choose_batch_game",{id:game.id});return path?"Tracking saved for "+path:""})}>Choose game EXE</button></section>}
+    <SaveBackups id={game.id} busy={!!busy} run={run}/>
     {canRepair && <section><h3>Repair game files</h3><p>Use {game.source} to verify installed files and replace missing or damaged files.</p><button disabled={!!busy} onClick={()=>void run("Opening "+game.source,()=>invoke<string>("manage_game",{id:game.id,action:"repair"}))}>Verify with {game.source}</button></section>}
     <section><h3>Uninstall game</h3><p>Use the game’s uninstaller to remove its managed files. Mods, caches and other leftovers can remain.</p>
     {!removing?<button disabled={!!busy} onClick={()=>{setRemoving(true);setNotice("")}}>Uninstall…</button>:<>
