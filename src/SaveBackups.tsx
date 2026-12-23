@@ -1,7 +1,7 @@
 import {invoke} from "@tauri-apps/api/core";
 import {useEffect,useState} from "react";
 
-type History={plan:null|{folder:string;auto:boolean};rows:{stamp:number;files:number;source:string}[]};
+type History={sync?:string;plan:null|{folder:string;auto:boolean};rows:{stamp:number;files:number;source:string}[]};
 type Props={id:string;busy:boolean;run:(label:string,fn:()=>Promise<string>)=>Promise<void>};
 export default function SaveBackups({id,busy,run}:Props){
   const [data,setData]=useState<History>();
@@ -29,10 +29,15 @@ export default function SaveBackups({id,busy,run}:Props){
     {error&&<p>Backup history unavailable.</p>}
     {data?.plan&&<p className="save-location">{data.plan.folder}</p>}
     <button disabled={busy} onClick={()=>action("choose")}>{data?.plan?"Change folder & back up…":"Choose folder & back up…"}</button>
+    <button disabled={busy} onClick={()=>action("import")}>Import synced snapshot…</button>
     {data?.plan&&<>
       <button disabled={busy} onClick={()=>action("backup")}>Back up now</button>
       <label><input type="checkbox" disabled={busy} checked={data.plan.auto} onChange={e=>action(e.target.checked?"on":"off")}/> Back up before each launch</label>
-      <p>Launch pauses if verification fails. Changing the folder turns this off.</p>
+      <p>Launch pauses if verification fails. Changing the save folder turns off automatic backup and sync.</p>
+      <details><summary>Cloud folder sync</summary>
+      <p>Choose a private, locally available folder in your sync app. NEXORA copies the latest and future snapshots there in plain files. Your provider handles upload. On another PC, download a trusted snapshot to an ordinary local folder and choose Import synced snapshot. Imports do not change your active saves.</p>
+      {data.sync&&<p className="save-location">{data.sync}</p>}
+      <button disabled={busy} onClick={()=>action(data.sync?"unlink":"sync")}>{data.sync?"Disconnect sync":"Choose sync folder and copy…"}</button></details>
     </>}
     {note&&<p role="status" className="save-location">{note}</p>}
     {!!data?.rows.length&&<details>

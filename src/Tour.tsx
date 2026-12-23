@@ -7,17 +7,18 @@ const steps = [
     ["Search and filter","Search by title or launcher. Star favourites and set Backlog or Completed beneath Play."]
   ]},
   {title:"Choose a game", controls:[
+    ["Big Picture","Browse fullscreen with arrow keys or a standard gamepad. Press Escape or B to exit."],
     ["Play","Start the selected game. Keep NEXORA open to record playtime."],
-    ["Security scan","Check the game folder locally or use a VirusTotal key to look up file fingerprints."],
+    ["Security scan","Compare files with the previous scan. Optional VirusTotal checks use file hashes."],
     ["Settings","Change artwork, choose a save folder, enable pre-launch backups or restore a copy."]
   ]},
   {title:"Review your sessions", controls:[
-    ["Dashboard","Switch between 7 and 30 days of playtime. Select a recent game to open its page."],
-    ["Performance report","Choose a game and session to see available system readings from that session."],
+    ["Dashboard","Review monthly recaps and 7 or 30 days of playtime. Select a recent game to open its page."],
+    ["Performance report","Compare two sessions. Alt + N shows the overlay while playing."],
     ["Storage","Review folder sizes. Manage opens the selected game’s settings."]
   ]},
   {title:"Set up your system", controls:[
-    ["System","See live CPU, RAM and GPU readings when available."],
+    ["System","Personalize colours, set alerts or connect optional Steam and Discord features."],
     ["Power profile","Switch to High performance when supported. Restore your previous plan after playing."],
     ["Lightweight mode","Pause hardware sampling while keeping playtime tracking active."],
     ["Software updates","Check a configured release source for a verified installer."]

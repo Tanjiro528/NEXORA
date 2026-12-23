@@ -164,6 +164,7 @@ pub fn watch(
         let mut previous = None;
         let mut pinned: Option<String> = None;
         let mut seen = false;
+        let mut session_start = 0;
         let mut previous_cpu = None;
         let mut deadline = Instant::now() + Duration::from_secs(300);
         while Instant::now() < deadline {
@@ -209,6 +210,24 @@ pub fn watch(
                     .duration_since(UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_secs() as i64;
+                if previous
+                    .as_ref()
+                    .is_none_or(|p: &Last| p.token != sample.token || now - p.at > 45)
+                {
+                    session_start = now;
+                }
+                if !tracking.quiet.load(Ordering::Relaxed) {
+                    super::live::sample(
+                        &app,
+                        &g,
+                        &sample.token,
+                        &mut sample.metrics,
+                        now,
+                        session_start,
+                    );
+                } else {
+                    super::live::sample(&app, &g, "", &mut sample.metrics, now, session_start);
+                }
                 previous = connect(&app.state::<Store>())
                     .and_then(|mut db| record(&mut db, &g.id, now, previous.as_ref(), sample))
                     .ok();

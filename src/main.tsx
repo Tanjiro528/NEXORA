@@ -13,7 +13,17 @@ type Game = {id:string; name:string; source:string; folder:string};
 type Reading = {cpu:number|null; ram:number|null; gpu:number|null; adapter:string|null};
 const empty:Reading = {cpu:null,ram:null,gpu:null,adapter:null};
 
+import {getCurrentWindow} from "@tauri-apps/api/window";
+import {Hub,Cinema,Hud} from "./Hub";
+import "./extras.css";
+
 function App() {
+  const [cinema,setCinema]=useState(false);
+  const [intro,setIntro]=useState(()=>!sessionStorage.intro);
+  useEffect(()=>{sessionStorage.intro="1";const timer=setTimeout(()=>setIntro(false),850);return()=>clearTimeout(timer)},[]);
+  async function big(enabled:boolean){
+    try{await invoke("fullscreen",{enabled});setCinema(enabled)}catch{setNotice("Fullscreen unavailable.")}
+  }
   const [tour,setTour]=useState(false);
   const [games,setGames] = useState<Game[]>([]);
   const [scanGame,setScanGame] = useState<Game|null>(null);
@@ -83,11 +93,13 @@ function App() {
   }
   const disabled=!!busy || !native;
   return <div className="shell">
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}</nav><span className="version">v0.7.0</span></header>
-    <main className={section==="Library"?"library-main":""}>
+    {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
+    {!cinema&&<header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button onClick={()=>void big(true)}>Big Picture</button></nav><span className="version">v1.0.0</span></header>}
+    <main className={!cinema&&section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
-    <Updates visible={section==="System"}/>
-    {section==="Dashboard"?<Dashboard games={games} revision={coverVersion} play={play} disabled={disabled} open={g=>{localStorage.setItem("library.selection",g.id);setSection("Library")}}/>:
+    <Updates visible={!cinema&&section==="System"}/>
+    <Hub visible={!cinema&&section==="System"} games={games} restore={setSaved}/>
+    {cinema?<Cinema games={games} disabled={disabled} revision={coverVersion} close={()=>void big(false)} play={play}/>:section==="Dashboard"?<Dashboard games={games} revision={coverVersion} play={play} disabled={disabled} open={g=>{localStorage.setItem("library.selection",g.id);setSection("Library")}}/>:
     section==="Storage"?<Storage games={games} manage={setSettings}/>:
     section==="Library"?<Library games={games} disabled={disabled} revision={coverVersion}
       refresh={()=>void act("Discovering games",refresh)}
@@ -98,5 +110,9 @@ function App() {
       <section className="power"><h2>Lightweight mode</h2><p>Pause hardware sampling to reduce NEXORA’s background work while gaming.</p><button aria-pressed={quiet} onClick={()=>{localStorage.setItem("quiet",quiet?"no":"yes");setQuiet(!quiet);setReading(empty);}}>{quiet?"Resume hardware sampling":"Pause hardware sampling"}</button></section>
     </>}</main>{tour && <Tour close={()=>setTour(false)}/>}{settings && <GameSettings game={settings} revision={coverVersion} changed={()=>setCoverVersion(n=>n+1)} close={()=>setSettings(null)}/>} {scanGame && <SecurityScan game={scanGame} close={()=>setScanGame(null)}/>}</div>
 }
-createRoot(document.getElementById("root")!).render(<App/>);
+function isOverlay(){
+  if(location.hash==="#hud")return true;
+  try{return isTauri()&&getCurrentWindow().label==="hud"}catch{return false}
+}
+createRoot(document.getElementById("root")!).render(isOverlay()?<Hud/>:<App/>);
 

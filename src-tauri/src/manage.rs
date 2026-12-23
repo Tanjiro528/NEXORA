@@ -74,6 +74,7 @@ pub async fn artwork(
     tauri::async_runtime::spawn_blocking(move ||{
         let store=app.state::<Store>();
         let db=connect(&store)?;
+        if wide==Some(true){if let Some(data)=db.query_row("SELECT data FROM artwork WHERE id=?1",[format!("banner:{id}")],|r|r.get(0)).optional().map_err(msg)? {return Ok(Some(data))}}
         if let Some(cover)=db.query_row("SELECT data FROM artwork WHERE id=?1",[&id],|r|r.get(0)).optional().map_err(msg)? {return Ok(Some(cover))}
         let g=game(&store,&id)?;
         let Some(id)=steam_id(&g) else {return Ok(None)};
@@ -86,7 +87,23 @@ pub async fn artwork(
     }).await.map_err(msg)?
 }
 #[tauri::command]
-pub async fn choose_artwork(app: tauri::AppHandle, id: String) -> Result<Option<String>> {
+pub async fn choose_artwork(
+    app: tauri::AppHandle,
+    id: String,
+    wide: Option<bool>,
+    clear: Option<bool>,
+) -> Result<Option<String>> {
+    let key = if wide == Some(true) {
+        format!("banner:{id}")
+    } else {
+        id.clone()
+    };
+    if clear == Some(true) {
+        connect(&app.state::<Store>())?
+            .execute("DELETE FROM artwork WHERE id=?1", [key])
+            .map_err(msg)?;
+        return Ok(Some(String::new()));
+    }
     let Some(file) = rfd::AsyncFileDialog::new()
         .add_filter("Pictures", &["jpg", "jpeg", "png"])
         .pick_file()
@@ -100,7 +117,7 @@ pub async fn choose_artwork(app: tauri::AppHandle, id: String) -> Result<Option<
     connect(&store)?
         .execute(
             "INSERT OR REPLACE INTO artwork VALUES(?1,?2)",
-            params![id, cover],
+            params![key, cover],
         )
         .map_err(msg)?;
     Ok(Some(cover))
@@ -120,7 +137,9 @@ pub(super) fn copy_saves(source: &Path, dest: &Path) -> Result<u64> {
     copy_tree(&source, &dest, 0)
 }
 fn copy_tree(source: &Path, dest: &Path, depth: usize) -> Result<u64> {
-    if depth > 64 { return Err("Choose a less deeply nested folder.".into()); }
+    if depth > 64 {
+        return Err("Choose a less deeply nested folder.".into());
+    }
     let mut count = 0;
     for entry in fs::read_dir(source).map_err(|_| "Cannot read the selected save folder.")? {
         let entry = entry.map_err(|_| "Cannot list a save file.")?;

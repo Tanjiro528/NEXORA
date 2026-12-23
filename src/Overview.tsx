@@ -8,6 +8,25 @@ type Props={games:Game[];revision:number;open:(g:Game)=>void;play:(g:Game)=>void
 const time=(s:number)=>s<60?s+"s":s<3600?Math.floor(s/60)+"m":Math.floor(s/3600)+"h "+Math.floor(s%3600/60)+"m";
 const size=(n:number)=>n<1e6?Math.ceil(n/1000)+" KB":n<1e9?(n/1e6).toFixed(1)+" MB":(n/1e9).toFixed(2)+" GB";
 
+function Recap({games}:{games:Game[]}){
+  const now=new Date();
+  const current=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  const [month,setMonth]=useState(current);
+  const [rows,setRows]=useState<{id:string;seconds:number;sessions:number}[]>([]);
+  const [status,setStatus]=useState("");
+  useEffect(()=>{
+    let active=true;
+    setStatus("Loading recap…");setRows([]);
+    invoke<typeof rows>("recap",{month}).then(v=>{if(active){setRows(v||[]);setStatus(v?.length?"":"No recorded playtime for this month.")}}).catch(()=>{if(active)setStatus("Recap unavailable.")});
+    return()=>{active=false};
+  },[month]);
+  const total=rows.reduce((n,r)=>n+r.seconds,0);
+  return <section className="power recap"><div className="toolbar"><h2>Monthly recap</h2>
+    <input aria-label="Recap month" type="month" max={current} value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value)}}/></div>
+    {status?<p>{status}</p>:<><p>{time(total)} played · {rows.length} titles · {rows.reduce((n,r)=>n+r.sessions,0)} sessions</p>
+    {rows.slice(0,5).map(r=><div key={r.id}><div className="nx-row"><b>{games.find(g=>g.id===r.id)?.name||"Unavailable game"}</b><span>{time(r.seconds)}</span></div><progress value={r.seconds} max={total}/></div>)}</>}
+    </section>
+}
 export function Dashboard(p:Props){
   const [summary,setSummary]=useState<Summary>();
   const [range,setRange]=useState(7);
@@ -42,6 +61,7 @@ export function Dashboard(p:Props){
       <div><small>ALL TIME</small><strong>{time(summary.recent.reduce((t,r)=>t+r.seconds,0))}</strong>
       <p>{p.games.length} games in your library</p>{top && <p>Most played<br/><b>{top.game.name} · {time(top.seconds)}</b></p>}</div>
     </section>
+    <Recap games={p.games}/>
     {error && <p>Showing the last available readings.</p>}
     <h2>{recent.length?"Continue playing":"Your library"}</h2>
     {!p.games.length && <p>Open Library to add a game or refresh installed games.</p>}
@@ -81,10 +101,16 @@ export function Storage({games,manage}:{games:Game[];manage:(g:Game)=>void}){
   },[signature,round]);
   const roots=folders.filter(k=>!folders.some(other=>k.startsWith(other+"\\")));
   const total=roots.reduce((sum,k)=>sum+(results[k]?.bytes??0),0);
+  const drives=new Map<string,number>();
+  for(const k of roots){
+    const drive=k.startsWith("\\\\")?k.split("\\").slice(0,4).join("\\"):k.slice(0,2).toUpperCase();
+    if(results[k])drives.set(drive,(drives.get(drive)||0)+results[k]!.bytes);
+  }
   const done=folders.filter(k=>k in results).length;
   return <><div className="toolbar"><h2>Game storage</h2><button disabled={done<folders.length} onClick={()=>setRound(n=>n+1)}>Rescan</button></div>
     <section className="power"><h2>{size(total)} across {roots.length} top-level folders</h2>
     <p>{done} of {folders.length} folders checked. Shared and nested folders count once. Folder sizes include other files in the same location.</p>
+    {[...drives].map(([drive,used])=><div key={drive}><div className="nx-row"><b>{drive}</b><span>{size(used)} · {total?Math.round(used/total*100):0}% of measured files</span></div><progress max={Math.max(total,1)} value={used}/></div>)}
     {roots.some(k=>k in results && (!results[k]||results[k]?.skipped)) && <p>Partial total. Some files or folders were inaccessible or linked.</p>}</section>
     {folders.sort((a,b)=>(results[b]?.bytes??0)-(results[a]?.bytes??0)).map(key=>{
       const list=groups.get(key)!;

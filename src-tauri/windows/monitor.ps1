@@ -11,7 +11,8 @@ try {
     $smi = Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
     if (![IO.File]::Exists($smi)) { $smi = Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe' }
     if ([IO.File]::Exists($smi)) {
-        $sample = & $smi '--query-gpu=name,utilization.gpu' '--format=csv,noheader,nounits' | Select-Object -First 1
+        $rows = @(& $smi '--query-gpu=name,utilization.gpu' '--format=csv,noheader,nounits')
+        $sample=$rows[0]
         if ($LASTEXITCODE -eq 0 -and $sample -match '^(.+),\s*(\d+)\s*$') { $adapter=$Matches[1]; $gpu=[int]$Matches[2] }
     }
 } catch {}

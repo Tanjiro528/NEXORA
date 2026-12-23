@@ -373,7 +373,14 @@ pub async fn scan(
             last: Instant::now(),
         };
         s.send("reading", &root.to_string_lossy(), "");
-        let hashes = collect(&root, &mut s, !key.is_empty());
+        let hashes = collect(&root, &mut s, true);
+        let mut changes=serde_json::Value::Null;
+        if !s.stopped() && s.counts.skipped==0 {
+            if let Ok(mut db)=connect(&app.state::<Store>()){
+                changes=super::extras::compare(&mut db,&id,&root.to_string_lossy(),&hashes).unwrap_or_default();
+            }
+        }
+        let inventory_failed=changes.is_null() && s.counts.skipped==0 && !s.stopped();
         let mut note = String::new();
         if !key.is_empty() && !s.stopped() {
             s.send("reports", "", "");
@@ -384,6 +391,7 @@ pub async fn scan(
                 }
             }
         }
+        if inventory_failed{note.push_str(" File comparison could not be saved.")}
         let phase = if s.stopped() {
             "stopped"
         } else if !note.is_empty() || s.counts.skipped > 0 {
@@ -391,6 +399,11 @@ pub async fn scan(
         } else {
             "finished"
         };
+        let entry=serde_json::json!({"online":!key.is_empty(),"phase":phase,"counts":s.counts,"integrity":changes,"folder":root});
+        if let Ok(db)=connect(&app.state::<Store>()){
+            let _=db.execute("INSERT INTO scan_log VALUES(?1,unixepoch(),?2)",params![id,entry.to_string()]);
+            let _=db.execute("DELETE FROM scan_log WHERE game=?1 AND rowid NOT IN (SELECT rowid FROM scan_log WHERE game=?1 ORDER BY rowid DESC LIMIT 20)",[&id]);
+        }
         s.send(phase, "", &note);
         Ok(())
     })

@@ -42,7 +42,9 @@ try {
 } catch {}
 try {
     $smi=Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
-    $csv=& $smi '--query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total' '--format=csv,noheader,nounits' | Select-Object -First 1
+    if (![IO.File]::Exists($smi)) { $smi = Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe' }
+    $rows=@(& $smi '--query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total' '--format=csv,noheader,nounits')
+    $csv=$rows[0]
     if ($LASTEXITCODE -eq 0 -and $csv) {
         $v=$csv -split ',\s*'
         $metrics.gpu=Number $v[0];$metrics.gpuTemp=Number $v[1];$metrics.gpuPower=Number $v[2]
