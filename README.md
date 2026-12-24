@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.1.1 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.1.2 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -99,6 +99,17 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
+## Version 1.1.2 — Background play
+
+Close the launcher with X during launch or play to keep Pulse, playtime and the game overlay running. Click the NEXORA tray icon to reopen it, or right-click and select Quit NEXORA and stop monitoring. Quitting leaves the game running. If the launcher stays hidden, it exits after the final game watcher ends. A launch that never reaches a detectable game can wait up to five minutes. With no games launching or being tracked, X exits normally. The overlay remains limited to the foreground game. Session tracking still requires launching through NEXORA.
+
+For the isolated Windows tray test, run the following in PowerShell from the project root after building the frontend. The example needs the same Common Controls v6 manifest as the release app. It uses two offscreen blank windows and simulated watcher lifetimes. The example has no embedded app icon and can emit a default icon warning.
+
+    $manifest=(Resolve-Path src-tauri/examples/background_check.manifest).Path
+    cargo rustc --manifest-path src-tauri/Cargo.toml --example background_check -- -C link-arg=/MANIFEST:EMBED -C "link-arg=/MANIFESTINPUT:$manifest"
+    $target=if($env:CARGO_TARGET_DIR){$env:CARGO_TARGET_DIR}else{"src-tauri/target"}
+    & (Join-Path $target "debug/examples/background_check.exe")
+
 ## Version 1.1.0 — NEXORA Pulse
 
 Open System to see each hardware adapter separately. The app enumerates DXGI adapters and matches their locally unique IDs to Windows GPU Engine counters. During a session with multiple GPUs it picks the busiest 3D engine for the tracked PID. Ties, idle samples and missing counters can leave the game GPU unknown. Device-wide utilization can differ from a game's engine load. Dedicated memory does not include shared system memory.
@@ -169,4 +180,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.1.1-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.1.2-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

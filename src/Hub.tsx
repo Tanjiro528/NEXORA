@@ -117,6 +117,7 @@ export function Hub({cards,quiet,visible,restore,layout,change}:{cards?:Card[];q
       <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Start the FPS overlay automatically for every game</label>
       <p>{quiet?"Resume hardware sampling to enable automatic FPS.":automatic?"Windows may ask for frame capture permission once per launch. Declining keeps the other readings visible.":"Use Toggle overlay and request FPS access manually when needed."}</p>
       <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} {live.enabled?"On":"Off"} · Only visible while a tracked game is in front. Use windowed or borderless mode.</p>
+      <p>Close NEXORA during play to keep tracking in the system tray. Click the tray icon to reopen. The hidden launcher exits after the last tracked game closes.</p>
       <label>Overlay position <select value={corner} onChange={e=>setCorner(e.target.value)}>
         <option value="tr">Top right</option><option value="tl">Top left</option>
         <option value="br">Bottom right</option><option value="bl">Bottom left</option>

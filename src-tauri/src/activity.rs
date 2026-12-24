@@ -159,11 +159,14 @@ pub fn watch(
     {
         return;
     }
+    let watch = super::background::Lease::new(&app);
     std::thread::spawn(move || {
+        let _watch = watch;
         let tracking = app.state::<Tracking>();
         let mut previous = None;
         let mut pinned: Option<String> = None;
         let mut seen = false;
+        let mut missing = false;
         let mut launch = super::live::Launch::default();
         let mut session_start = 0;
         let mut previous_cpu = None;
@@ -176,9 +179,14 @@ pub fn watch(
                 &settings.to_string(),
             )
             .ok()
-            .and_then(|v| serde_json::from_str::<Option<Observation>>(&v).ok())
-            .flatten();
+            .and_then(|v| serde_json::from_str::<Option<Observation>>(&v).ok());
+            // A failed probe is not evidence that the game exited.
+            let Some(observation) = observation else {
+                std::thread::sleep(Duration::from_secs(4));
+                continue;
+            };
             if let Some(mut sample) = observation {
+                missing = false;
                 if !tracking.quiet.load(Ordering::Relaxed) {
                     if let Some(pid) = sample
                         .token
@@ -238,11 +246,14 @@ pub fn watch(
                     .and_then(|mut db| record(&mut db, &g.id, now, previous.as_ref(), sample))
                     .ok();
             } else {
-                super::live::clear(&app, &g.id);
+                if seen && missing {
+                    break;
+                }
+                missing = seen;
                 previous = None;
                 previous_cpu = None;
             }
-            std::thread::sleep(Duration::from_secs(if seen { 12 } else { 4 }));
+            std::thread::sleep(Duration::from_secs(if seen && !missing { 12 } else { 4 }));
         }
         super::live::clear(&app, &g.id);
         if let Ok(mut set) = tracking.active.lock() {

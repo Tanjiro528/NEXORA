@@ -140,7 +140,7 @@ function App() {
   if(welcome==="loading")return <div className="intro"><div className="brand"><i/>NEXORA</div></div>;
   return <div className="shell">
     {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.1.1</span></header>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.1.2</span></header>
     <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
     <Hub cards={reading.cards} quiet={quiet} layout={layout} change={changeLayout} visible={section==="System"} restore={setSaved}/>
