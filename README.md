@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.5 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.1.0 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -24,7 +24,7 @@ The library has a searchable title list, wide Steam artwork where cached, and a 
 
 **Playtime and session statistics** start with a launch through NEXORA and continue while the launcher is running. Manual titles are matched by executable path. Store games are matched by a visible game process in the install directory. Samples arrive roughly every 12 seconds. Time is counted only between successive observations of the same process. A closed game, inaccessible process, sleep gap or launcher restart can shorten recorded time. The daily chart uses local calendar days; total time covers all recorded history and the session selector shows the latest 30 sessions.
 
-CPU and memory utilization come from Windows. NVIDIA driver telemetry supplies GPU utilization, VRAM usage, temperature and board power when exposed. CPU and memory temperature/power require corresponding sensors in a running LibreHardwareMonitor WMI provider. Game drive utilization and temperature depend on Windows disk counters. Sensor availability varies by device. Lightweight mode pauses sensor collection while playtime detection continues. The database stores samples locally and does not import historical playtime from store accounts.
+CPU and memory utilization come from Windows. Pulse reads GPU utilization, dedicated memory, temperature and power where exposed. CPU and memory temperature/power require corresponding sensors in a running LibreHardwareMonitor WMI provider. Game drive utilization and temperature depend on Windows disk counters. Sensor availability varies by device. Lightweight mode pauses sensor collection while playtime detection continues. The database stores samples locally and does not import historical playtime from store accounts.
 
 Bundled requirements and benchmark references (reviewed November 28, 2026):
 
@@ -58,7 +58,7 @@ Coverage depends on the publisher's installed metadata. Steam tools can appear a
 - Online mode sends only fingerprints to the official VirusTotal file-report endpoint using the key entered in the dialog. Results include engine counts, paths, unknown hashes and unfinished coverage. The app caches reports for 24 hours, groups duplicate content, spaces new lookups 16 seconds apart, and lets you stop. Review the applicable API limits and usage terms before distribution. [VirusTotal file reports](https://docs.virustotal.com/reference/file-info) · [API usage terms](https://docs.virustotal.com/reference/public-vs-premium-api)
 - Lightweight mode suspends NEXORA hardware sampling and remembers the choice. In normal mode the System tab samples on entry and five seconds after each completed sample.
 - High performance selects the existing Windows plan when available. The launcher saves the previous plan in SQLite before the switch. Use **Restore previous settings** when finished, including before uninstalling. If another application subsequently selects a different plan, restore retains that newer choice.
-- CPU and memory readings come from Windows CIM. GPU utilization comes from the first GPU reported by the installed NVIDIA driver utility. Missing readings appear as unavailable.
+- CPU and memory readings come from Windows CIM. The GPU overview shows the busiest adapter in the current sample. Missing readings appear as unavailable.
 - SQLite stores the local library and saved plan in the current user's local application data folder, under `app.nexora.launcher`. The repository contains source and fixtures only.
 
 ## Build on Windows x64
@@ -99,11 +99,25 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
+## Version 1.1.0 — NEXORA Pulse
+
+Open System to see each hardware adapter separately. The app enumerates DXGI adapters and matches their locally unique IDs to Windows GPU Engine counters. During a session with multiple GPUs it picks the busiest 3D engine for the tracked PID. Ties, idle samples and missing counters can leave the game GPU unknown. Device-wide utilization can differ from a game's engine load. Dedicated memory does not include shared system memory.
+
+The Windows x64 build uses Visual Studio C++17, a Windows SDK and the existing Rust build. Driver libraries load from System32. AMD ADLX and NVIDIA NVML supply additional metrics. Intel IGCL is used for GPU temperature when supported. Multiple adapters from the same vendor fall back to Windows counters. AMD interface headers come from [ADLX](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/tree/58f816d5e2d362cdd8ab6962bda0d16d0705d79f) with the MIT license in src-tauri/pulse/adlx/LICENSE. CPU package temperature and power still need compatible LibreHardwareMonitor or OpenHardwareMonitor WMI sensors. NEXORA installs no kernel drivers.
+
+### Frame capture
+
+Launch a game through NEXORA. In System, choose **Enable FPS for this game** if Windows denies tracing. The optional Windows consent prompt starts a separate instance of the installed executable in collector mode. Only the collector requests elevation. It filters DXGI events to one PID and exits when the game, launcher or tracking session ends. No permanent group or service changes are made. Declining leaves hardware monitoring active. Some protected games, graphics APIs and account configurations may not expose any frame data.
+
+Pulse pairs successful DXGI Present calls per thread, ignores test presents and uses the most active swap chain in a rolling five-second window. The rate estimates application submissions, not final displayed frames or generated frames. It requires six intervals. The 1% low is 1000 divided by the mean of the slowest 1% of millisecond intervals, with at least 100 intervals. Long frames exceed both 50 ms and twice the median. The session chart stores periodic snapshots, so spikes are per-window counts and cannot be summed into a session total. Lightweight mode stops sampling at the next process check.
+
+Run cargo test from src-tauri for frame arithmetic, process and swap-chain input filters and adapter selection. The optional cargo test hardware_probe -- --ignored --nocapture prints local hardware readings and tests trace access for the test process. To validate live FPS, run a borderless DXGI game, compare the overlay to a known in-game counter, Alt-Tab, then exit and verify the collector exits and the history graph updates.
+
 ## Version 1.0.4
 
 Choose a corner in System → Live overlay. Alt + N arms the overlay for the current run. It appears only when the tracked game has focus. The clock counts seconds from detection. Sensor samples update less often.
 
-Automatic FPS uses the optional [PresentMon console](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md) at Program Files/PresentMon/PresentMon.exe or Program Files/Intel/PresentMon/PresentMonConsole.exe. When sampling is enabled and no CSV is selected, NEXORA requests a two-second capture for the game process per sample. Missing tools or insufficient capture permissions leave FPS hidden. CPU temperature can also come from OpenHardwareMonitor. Neither tool is bundled.
+The earlier automatic PresentMon console integration has been replaced by Pulse. Manual CSV input remains optional.
 
 ## Version 1.0.3
 
@@ -155,4 +169,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.5-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.1.0-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

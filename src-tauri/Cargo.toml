@@ -1,11 +1,12 @@
 [package]
 name = "nexora"
-version = "1.0.5"
+version = "1.1.0"
 edition = "2021"
 publish = false
 license = "GPL-3.0-only"
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]

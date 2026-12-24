@@ -1,10 +1,11 @@
+import {Pulse,type Card} from "./Pulse";
 import {useEffect,useRef,useState} from "react";
 import {CleanupSettings} from "./Cleanup";
 import {ViewChoices,type Layout} from "./LibraryView";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 
-type Sample={id:string;name:string;start:number;at:number;metrics:Record<string,number|null>};
-type Live={enabled?:boolean;presentmon?:boolean;sample?:Sample;boosted:boolean;hotkey:boolean};
+type Sample={frameStatus?:string;id:string;name:string;start:number;at:number;metrics:Record<string,number|null|string>};
+type Live={enabled?:boolean;sample?:Sample;boosted:boolean;hotkey:boolean};
 const metrics=[["fps","FPS",""],["gpu","GPU","%"],["gpuTemp","GPU","°C"],["cpu","CPU","%"],["cpuTemp","CPU","°C"],["ram","RAM","%"]];
 const themes=["Aurora","Violet","Solar","Glacier"];
 const read=(name:string)=>localStorage.getItem("nx."+name)||"";
@@ -12,7 +13,7 @@ const save=(name:string,value:string)=>localStorage.setItem("nx."+name,value);
 function hot(sample?:Sample){
   if(!sample || read("alerts")!=="yes")return "";
   return ["cpuTemp","gpuTemp"].filter(k=>typeof sample.metrics[k]==="number" && sample.metrics[k]!>=Number(read(k)||85))
-    .map(k=>k.slice(0,3).toUpperCase()+" "+Math.round(sample.metrics[k]!)+"°C").join(" · ");
+    .map(k=>k.slice(0,3).toUpperCase()+" "+Math.round(Number(sample.metrics[k]))+"°C").join(" · ");
 }
 function useLive(){
   const [live,setLive]=useState<Live>({boosted:false,hotkey:false});
@@ -23,7 +24,7 @@ function useLive(){
       const data=await invoke<Live>("live_read").catch(()=>null);
       if(active)setLive(data||{boosted:false,hotkey:false});
     }
-    void load();const timer=setInterval(load,3000);
+    void load();const timer=setInterval(load,1000);
     return()=>{active=false;clearInterval(timer)};
   },[]);
   return live;
@@ -51,7 +52,7 @@ export function Hud(){
     <span>TIME <b>{Math.floor(elapsed/3600)}:{pad(Math.floor(elapsed/60)%60)}:{pad(elapsed%60)}</b></span>
   </div>
 }
-export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:Layout)=>void;visible:boolean;restore:(v:boolean)=>void}){
+export function Hub({cards,quiet,visible,restore,layout,change}:{cards?:Card[];quiet:boolean;layout:Layout;change:(mode:Layout)=>void;visible:boolean;restore:(v:boolean)=>void}){
   const live=useLive();
   const [corner,setCorner]=useState(read("corner")||"tr");
   useEffect(()=>{
@@ -101,6 +102,7 @@ export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:
       {themes.map(t=><button key={t} aria-pressed={theme===t} onClick={()=>{setTheme(t);setAccent("")}}>{t}</button>)}
       <label>Custom accent <input type="color" value={accent||"#86e9dc"} onChange={e=>setAccent(e.target.value)}/></label>
       <p>Press F5 to switch between fullscreen and windowed mode. In the fullscreen library, use the D-pad to select a game, A / Cross to play and B / Circle to exit.</p></section>
+      <Pulse cards={cards} sample={live.sample} quiet={quiet}/>
       <CleanupSettings/>
       <section className="power"><h2>Live overlay</h2>
       <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} {live.enabled?"On":"Off"} · Only visible while a tracked game is in front. Use windowed or borderless mode.</p>
@@ -112,7 +114,7 @@ export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:
       <button onClick={()=>void invoke("overlay",{visible:null}).catch(e=>setMessage(String(e)))}>Toggle overlay</button>
       <button onClick={()=>void source(false)}>Select live PresentMon CSV…</button>
       {csv&&<button onClick={()=>void source(true)}>Disconnect {csv}</button>}
-      <p>{csv?"Using the selected live CSV for this session.":live.presentmon?"PresentMon detected. FPS uses short samples during play.":"For automatic FPS, install the PresentMon console as C:\\Program Files\\PresentMon\\PresentMon.exe or select a live CSV."}</p>
+      <p>Native frame tracking is automatic. Select a CSV only to override FPS for this session.</p>
       <label><input type="checkbox" checked={alerts} onChange={e=>{save("alerts",e.target.checked?"yes":"");setAlerts(e.target.checked)}}/> Show overlay when a sensor reaches my threshold</label>
       {alerts&&["cpuTemp","gpuTemp"].map(k=><label key={k}>{k.slice(0,3).toUpperCase()} °C <input type="number" min="30" max="110" defaultValue={read(k)||85} onChange={e=>{if(e.target.value&&e.target.validity.valid)save(k,e.target.value)}}/></label>)}
       <p>These are personal reminders. Missing sensors and paused sampling cannot trigger alerts.</p>

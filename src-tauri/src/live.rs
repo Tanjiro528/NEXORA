@@ -21,92 +21,44 @@ pub struct Live {
     csv: Mutex<Option<PathBuf>>,
     boost: Mutex<bool>,
 }
-fn presentmon() -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("ProgramFiles")?);
-    [
-        "PresentMon/PresentMon.exe",
-        "Intel/PresentMon/PresentMonConsole.exe",
-    ]
-    .iter()
-    .map(|p| root.join(p))
-    .find(|p| p.is_file())
-}
-fn capture(pid: &str) -> Option<f64> {
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
-    let exe = presentmon()?;
-    let id = pid.parse::<u32>().ok()?;
-    if id == 0 {
-        return None;
-    }
-    let mut child = Command::new(&exe)
-        .current_dir(exe.parent()?)
-        .args([
-            "--process_id",
-            pid,
-            "--session_name",
-            &format!("Nexora-{id}"),
-            "--timed",
-            "2",
-            "--terminate_after_timed",
-            "--output_stdout",
-            "--no_console_stats",
-        ])
-        .creation_flags(0x08000000)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .stdout(Stdio::piped())
-        .spawn()
-        .ok()?;
-    let pipe = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        let mut data = String::new();
-        pipe.take(4 * 1024 * 1024).read_to_string(&mut data).ok()?;
-        Some(data)
-    });
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(None) if started.elapsed() < Duration::from_secs(6) => {
-                std::thread::sleep(Duration::from_millis(100))
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    }
-    let data = reader.join().ok()??;
-    let header = data.lines().find(|l| l.contains("ProcessID"))?;
-    frames(header, &data, pid)
-}
 pub fn clear(app: &AppHandle, id: &str) {
     let live = app.state::<Live>();
     if let Ok(mut slot) = live.current.lock() {
         if slot.as_ref().is_some_and(|(_, v)| v["id"] == id) {
-            *slot = None
+            *slot = None;
+            super::pulse::track(0);
         }
     };
 }
 pub fn sample(app: &AppHandle, g: &Game, token: &str, metrics: &mut Value, now: i64, session: i64) {
     let live = app.state::<Live>();
     let pid = token.split('/').next().unwrap_or_default();
+    let mut status = "paused";
     if metrics.as_object().is_some_and(|m| !m.is_empty()) {
         let path = live.csv.lock().ok().and_then(|p| p.clone());
-        let fps = match path {
-            Some(p) => fps_tail(&p, pid),
-            None => capture(pid),
-        };
-        if let Some(fps) = fps {
-            metrics["fps"] = json!(fps)
+        if let Some(p) = path {
+            status = "csv";
+            super::pulse::track(0);
+            if let Some(fps) = fps_tail(&p, pid) {
+                metrics["fps"] = json!(fps)
+            }
+        } else if let Ok(id) = pid.parse::<u32>() {
+            status = match super::pulse::track(id) {
+                0 => {
+                    super::pulse::frames(id, metrics);
+                    "native"
+                }
+                5 => "denied",
+                _ => "unavailable",
+            };
         }
+    } else {
+        super::pulse::track(0);
     }
     if let Ok(mut slot) = live.current.lock() {
         *slot = Some((
             Instant::now(),
-            json!({"pid":pid.parse::<u32>().ok(),"id":g.id,"name":g.name,"metrics":metrics,"at":now,"start":session}),
+            json!({"frameStatus":status,"pid":pid.parse::<u32>().ok(),"id":g.id,"name":g.name,"metrics":metrics,"at":now,"start":session}),
         ));
     };
 }
@@ -208,10 +160,48 @@ fn current(live: &Live) -> Option<Value> {
         .map(|x| x.1.clone())
 }
 #[tauri::command]
+pub async fn request_frames(app: AppHandle, window: tauri::WebviewWindow) -> Result<()> {
+    if window.label() != "main" {
+        return Err("Open System in NEXORA.".into());
+    }
+    let live = app.state::<Live>();
+    let sample = current(&live).ok_or("Launch a game first.")?;
+    if sample["frameStatus"] != "denied" {
+        return Err("Permission request is not needed.".into());
+    }
+    let pid = sample["pid"].as_u64().ok_or("No game process.")? as u32;
+    let result = tauri::async_runtime::spawn_blocking(move || super::pulse::request(pid))
+        .await
+        .map_err(msg)?;
+    if result != 0 {
+        return Err("Frame capture was cancelled or unavailable.".into());
+    }
+    let mut guard = live.current.lock().map_err(msg)?;
+    if let Some((_, s)) = guard.as_mut() {
+        if s["pid"] == pid && s["frameStatus"] == "denied" {
+            s["frameStatus"] = json!("native");
+            return Ok(());
+        }
+    }
+    if guard.as_ref().is_none_or(|v| v.1["pid"] != pid) {
+        super::pulse::track(0);
+    }
+    Ok(())
+}
+#[tauri::command]
 pub fn live_read(live: State<'_, Live>) -> Value {
-    json!({"enabled":live.enabled.load(Ordering::Relaxed),"presentmon":presentmon().is_some(),"sample":current(&live),"hotkey":live.hotkey.load(Ordering::Relaxed),"boosted":live.boost.lock().is_ok_and(|b|*b)})
+    let mut sample = current(&live);
+    if let Some(s) = sample.as_mut() {
+        if s["frameStatus"] == "native" {
+            if let Some(id) = s["pid"].as_u64() {
+                super::pulse::frames(id as u32, &mut s["metrics"]);
+            }
+        }
+    }
+    json!({"enabled":live.enabled.load(Ordering::Relaxed),"sample":sample,"hotkey":live.hotkey.load(Ordering::Relaxed),"boosted":live.boost.lock().is_ok_and(|b|*b)})
 }
 pub fn release(app: &AppHandle) {
+    super::pulse::track(0);
     let live = app.state::<Live>();
     if let Ok(mut on) = live.boost.lock() {
         if *on && profile(app.state::<Store>(), "restore".into()).is_ok() {

@@ -40,18 +40,6 @@ try {
     $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
     if($os.TotalVisibleMemorySize -gt 0){$metrics.ram=100*(1-$os.FreePhysicalMemory/$os.TotalVisibleMemorySize)}
 } catch {}
-try {
-    $smi=Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'
-    if (![IO.File]::Exists($smi)) { $smi = Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe' }
-    $rows=@(& $smi '--query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total' '--format=csv,noheader,nounits')
-    $csv=$rows[0]
-    if ($LASTEXITCODE -eq 0 -and $csv) {
-        $v=$csv -split ',\s*'
-        $metrics.gpu=Number $v[0];$metrics.gpuTemp=Number $v[1];$metrics.gpuPower=Number $v[2]
-        $used=Number $v[3];$total=Number $v[4]
-        if ($total -gt 0 -and $null -ne $used) {$metrics.vram=100*$used/$total}
-    }
-} catch {}
 foreach($provider in "root\LibreHardwareMonitor","root\OpenHardwareMonitor") {
 try {
     $sensors=Get-CimInstance -Namespace $provider -ClassName Sensor -ErrorAction Stop

@@ -8,8 +8,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("NEXORA Setup")]
 [assembly: AssemblyProduct("NEXORA")]
-[assembly: AssemblyVersion("1.0.5.0")]
-[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 internal sealed class Setup : Form {
     readonly Label status = new Label();
@@ -20,14 +20,14 @@ internal sealed class Setup : Form {
     bool finished;
 
     Setup() {
-        Text = "NEXORA Setup 1.0.5";
+        Text = "NEXORA Setup 1.1.0";
         ClientSize = new Size(420, 148);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         status.SetBounds(20, 20, 378, 42);
-        status.Text = updating ? "Update NEXORA to 1.0.5 and keep your library, settings and play history." : "Install NEXORA 1.0.5 for your Windows account.";
+        status.Text = updating ? "Update NEXORA to 1.1.0 and keep your library, settings and play history." : "Install NEXORA 1.1.0 for your Windows account.";
         action.SetBounds(292, 95, 108, 32);
         action.Text = updating ? "Update" : "Install";
         action.Click += Next;

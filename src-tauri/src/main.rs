@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod pulse;
 mod activity;
 mod live;
 mod extras;
@@ -366,7 +367,9 @@ async fn launch(app: tauri::AppHandle, id: String, cleanup: Option<cleanup::Requ
 #[tauri::command]
 async fn monitor() -> Result<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(|| {
-        serde_json::from_str(&script(include_str!("../windows/monitor.ps1"), "")?).map_err(msg)
+        let mut m:serde_json::Value=serde_json::from_str(&script(include_str!("../windows/monitor.ps1"), "")?).map_err(msg)?;
+        pulse::enrich(&mut m,0);
+        Ok(m)
     })
     .await
     .map_err(msg)?
@@ -464,6 +467,7 @@ fn migrate_library(db: &Connection) -> rusqlite::Result<()> {
     tx.commit()
 }
 fn main() {
+    pulse::helper_entry();
     tauri::Builder::default().manage(live::Live::default()).manage(security::Scanner::default()).manage(activity::Tracking::default()).setup(|app| {
         let dir = app.path().app_local_data_dir()?;
         std::fs::create_dir_all(&dir)?;
@@ -471,10 +475,10 @@ fn main() {
         let db = Connection::open(&path)?;
         db.busy_timeout(std::time::Duration::from_secs(10))?;
         let first = is_new_library(&db)?;
-        if path.metadata()?.len()>0 && !dir.join("library-before-1.0.5.sqlite3").exists() {
+        if path.metadata()?.len()>0 && !dir.join("library-before-1.1.0.sqlite3").exists() {
             let backup = dir.join(format!("backup-{}.tmp",std::process::id()));
             if db.execute("VACUUM INTO ?1",[backup.to_string_lossy().as_ref()]).is_ok() {
-                let _ = std::fs::rename(backup, dir.join("library-before-1.0.5.sqlite3"));
+                let _ = std::fs::rename(backup, dir.join("library-before-1.1.0.sqlite3"));
             }
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,source TEXT NOT NULL,name TEXT NOT NULL,folder TEXT NOT NULL,target TEXT NOT NULL);
@@ -488,7 +492,7 @@ fn main() {
         app.manage(Store { path, writes:Mutex::new(()), welcome:std::sync::atomic::AtomicBool::new(first) });
         live::start(app.handle().clone());
         Ok(())
-    }).invoke_handler(tauri::generate_handler![cleanup::cleanup_plan,cleanup::cleanup_save,extras::recap,extras::open_link,extras::scan_log,live::overlay_position,live::overlay,live::live_read,live::fullscreen,live::fps_source,live::session_boost,backups::save_history,backups::save_action,first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
+    }).invoke_handler(tauri::generate_handler![cleanup::cleanup_plan,cleanup::cleanup_save,extras::recap,extras::open_link,extras::scan_log,live::request_frames,live::overlay_position,live::overlay,live::live_read,live::fullscreen,live::fps_source,live::session_boost,backups::save_history,backups::save_action,first_visit,overview::dashboard,overview::folder_size,update_release,library,discover,add_game,choose_batch_game,launch,scan,stop_scan,monitor,profile,artwork,choose_artwork,backup_saves,manage_game,hardware,activity::activity,sampling_mode,store_page])
         .on_window_event(|w,e|{if w.label()=="main" && matches!(e,tauri::WindowEvent::Destroyed){live::release(w.app_handle());w.app_handle().exit(0);}})
         .run(tauri::generate_context!()).expect("NEXORA could not start");
 }

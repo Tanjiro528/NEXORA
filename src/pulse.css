@@ -1,0 +1,11 @@
+.pulse-title,.pulse-stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hub .pulse-title h2{margin:0}
+.pulse-title small,.pulse article>small:first-child{color:var(--accent)}
+.pulse-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px;margin:16px 0}
+.pulse article{background:#0a121eb3;border:1px solid #39435d;border-radius:12px;padding:17px}
+.pulse article.pulse-active{border-color:var(--accent)}
+.pulse article h3{margin:6px 0;font-size:16px}
+.pulse-stats{margin:13px 0;justify-content:flex-start;gap:14px 24px}
+.pulse small{font-size:12px;color:#bcc8dc}
+.pulse strong{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.pulse progress{display:block;width:100%;margin-top:9px;height:6px;accent-color:var(--accent)}

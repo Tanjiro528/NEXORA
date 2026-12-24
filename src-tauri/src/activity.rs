@@ -179,6 +179,14 @@ pub fn watch(
             .flatten();
             if let Some(mut sample) = observation {
                 if !tracking.quiet.load(Ordering::Relaxed) {
+                    if let Some(pid) = sample
+                        .token
+                        .split('/')
+                        .next()
+                        .and_then(|s| s.parse::<u32>().ok())
+                    {
+                        super::pulse::enrich(&mut sample.metrics, pid);
+                    }
                     let current = cpu_counters();
                     if let (Some((idle, total)), Some((old_idle, old_total))) =
                         (current, previous_cpu)
