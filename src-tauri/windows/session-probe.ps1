@@ -52,11 +52,15 @@ try {
         if ($total -gt 0 -and $null -ne $used) {$metrics.vram=100*$used/$total}
     }
 } catch {}
+foreach($provider in "root\LibreHardwareMonitor","root\OpenHardwareMonitor") {
 try {
-    $sensors=Get-CimInstance -Namespace root\LibreHardwareMonitor -ClassName Sensor -ErrorAction Stop
+    $sensors=Get-CimInstance -Namespace $provider -ClassName Sensor -ErrorAction Stop
     foreach($s in $sensors){
         if($s.Identifier -match '^/(intelcpu|amdcpu)/\d+/') {
-            if($s.SensorType -eq 'Temperature' -and $s.Name -in 'CPU Package','Core (Tctl/Tdie)') {$metrics.cpuTemp=Number $s.Value}
+            if($s.SensorType -eq 'Temperature' -and $s.Name -in 'CPU Package','Core (Tctl/Tdie)','CPU (Tctl/Tdie)','CPU Tdie','Tdie','Core Average') {
+                $temp=Number $s.Value
+                if($temp -gt 0 -and $temp -lt 150 -and (!$metrics.cpuTemp -or $s.Name -ne 'Core Average')) {$metrics.cpuTemp=$temp}
+            }
             if($s.SensorType -eq 'Power' -and $s.Name -in 'CPU Package','Package') {$metrics.cpuPower=Number $s.Value}
         }
         if($s.Identifier -match '^/ram/\d+/' -and $s.Name -eq 'Memory' -and $s.SensorType -eq 'Load') {$metrics.ram=Number $s.Value}
@@ -64,6 +68,8 @@ try {
         if($s.Identifier -match '^/ram/0/' -and $s.SensorType -eq 'Power' -and $s.Name -in 'Memory','DIMM #1') {$metrics.ramPower=Number $s.Value}
     }
 } catch {}
+if($metrics.cpuTemp){break}
+}
 try {
     $volume=[IO.Path]::GetPathRoot($g.folder).TrimEnd('\')
     if ($volume -match '^[A-Z]:$') {

@@ -4,7 +4,7 @@ import {ViewChoices,type Layout} from "./LibraryView";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 
 type Sample={id:string;name:string;start:number;at:number;metrics:Record<string,number|null>};
-type Live={sample?:Sample;boosted:boolean;hotkey:boolean};
+type Live={enabled?:boolean;presentmon?:boolean;sample?:Sample;boosted:boolean;hotkey:boolean};
 const metrics=[["fps","FPS",""],["gpu","GPU","%"],["gpuTemp","GPU","°C"],["cpu","CPU","%"],["cpuTemp","CPU","°C"],["ram","RAM","%"]];
 const themes=["Aurora","Violet","Solar","Glacier"];
 const read=(name:string)=>localStorage.getItem("nx."+name)||"";
@@ -30,19 +30,34 @@ function useLive(){
 }
 export function Hud(){
   const {sample}=useLive();
-  if(!sample)return <div className="hud" role="status">NEXORA · Waiting for a tracked game</div>;
-  const mins=Math.floor((sample.at-sample.start)/60);
-  return <div className="hud" role="status">
+  const [now,tick]=useState(Date.now);
+  const [corner,setCorner]=useState(read("corner")||"tr");
+  useEffect(()=>{
+    const timer=setInterval(()=>tick(Date.now()),500);
+    const sync=()=>setCorner(read("corner")||"tr");
+    window.addEventListener("storage",sync);
+    return ()=>{clearInterval(timer);window.removeEventListener("storage",sync)};
+  },[]);
+  if(!sample)return <div className="hud"/>;
+  const elapsed=Math.max(0,Math.floor(now/1000)-sample.start);
+  const pad=(n:number)=>String(n).padStart(2,"0");
+  return <div style={{justifyContent:corner.endsWith("r")?"flex-end":"flex-start"}} className="hud" role="status">
     {metrics.map(([key,label,unit])=>{
       const value=sample.metrics[key];
+      if(typeof value!=="number")return null;
       const alert=key.endsWith("Temp")&&read("alerts")==="yes"&&typeof value==="number"&&value>=Number(read(key)||85);
       return <span key={key} className={alert?"over":""}>{alert?"▲ ":""}{label} <b>{typeof value==="number"?Math.round(value)+unit:"—"}</b></span>;
     })}
-    <span>TIME <b>{Math.floor(mins/60)}:{String(mins%60).padStart(2,"0")}</b></span>
+    <span>TIME <b>{Math.floor(elapsed/3600)}:{pad(Math.floor(elapsed/60)%60)}:{pad(elapsed%60)}</b></span>
   </div>
 }
 export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:Layout)=>void;visible:boolean;restore:(v:boolean)=>void}){
   const live=useLive();
+  const [corner,setCorner]=useState(read("corner")||"tr");
+  useEffect(()=>{
+    save("corner",corner);
+    if(isTauri())void invoke("overlay_position",{corner}).catch(e=>setMessage(String(e)));
+  },[corner]);
   const [theme,setTheme]=useState(read("theme")||themes[0]);
   const [accent,setAccent]=useState(read("accent"));
   const [auto,setAuto]=useState(read("boost")==="yes");
@@ -88,11 +103,16 @@ export function Hub({visible,restore,layout,change}:{layout:Layout;change:(mode:
       <p>Press F5 to switch between fullscreen and windowed mode. In the fullscreen library, use the D-pad to select a game, A / Cross to play and B / Circle to exit.</p></section>
       <CleanupSettings/>
       <section className="power"><h2>Live overlay</h2>
-      <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} A single transparent row for windowed and borderless games. Readings use the latest tracked session sample.</p>
+      <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} {live.enabled?"On":"Off"} · Only visible while a tracked game is in front. Use windowed or borderless mode.</p>
+      <label>Overlay position <select value={corner} onChange={e=>setCorner(e.target.value)}>
+        <option value="tr">Top right</option><option value="tl">Top left</option>
+        <option value="br">Bottom right</option><option value="bl">Bottom left</option>
+      </select></label>
+      <p>Unavailable readings stay hidden. CPU temperature needs a running LibreHardwareMonitor or OpenHardwareMonitor sensor provider.</p>
       <button onClick={()=>void invoke("overlay",{visible:null}).catch(e=>setMessage(String(e)))}>Toggle overlay</button>
       <button onClick={()=>void source(false)}>Select live PresentMon CSV…</button>
       {csv&&<button onClick={()=>void source(true)}>Disconnect {csv}</button>}
-      <p>FPS requires a current CSV with game process IDs and frame times. Reconnect it each time you open NEXORA.</p>
+      <p>{csv?"Using the selected live CSV for this session.":live.presentmon?"PresentMon detected. FPS uses short samples during play.":"For automatic FPS, install the PresentMon console as C:\\Program Files\\PresentMon\\PresentMon.exe or select a live CSV."}</p>
       <label><input type="checkbox" checked={alerts} onChange={e=>{save("alerts",e.target.checked?"yes":"");setAlerts(e.target.checked)}}/> Show overlay when a sensor reaches my threshold</label>
       {alerts&&["cpuTemp","gpuTemp"].map(k=><label key={k}>{k.slice(0,3).toUpperCase()} °C <input type="number" min="30" max="110" defaultValue={read(k)||85} onChange={e=>{if(e.target.value&&e.target.validity.valid)save(k,e.target.value)}}/></label>)}
       <p>These are personal reminders. Missing sensors and paused sampling cannot trigger alerts.</p>

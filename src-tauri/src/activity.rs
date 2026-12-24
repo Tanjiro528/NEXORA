@@ -226,17 +226,26 @@ pub fn watch(
                         session_start,
                     );
                 } else {
-                    super::live::sample(&app, &g, "", &mut sample.metrics, now, session_start);
+                    super::live::sample(
+                        &app,
+                        &g,
+                        &sample.token,
+                        &mut sample.metrics,
+                        now,
+                        session_start,
+                    );
                 }
                 previous = connect(&app.state::<Store>())
                     .and_then(|mut db| record(&mut db, &g.id, now, previous.as_ref(), sample))
                     .ok();
             } else {
+                super::live::clear(&app, &g.id);
                 previous = None;
                 previous_cpu = None;
             }
             std::thread::sleep(Duration::from_secs(if seen { 12 } else { 4 }));
         }
+        super::live::clear(&app, &g.id);
         if let Ok(mut set) = tracking.active.lock() {
             set.remove(&watch_key);
         };

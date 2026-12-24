@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.3 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.0.4 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -99,6 +99,12 @@ For the per-user MSI installer with a responsive Finish button, first build the 
 
 Use the actual executable path when using a custom Cargo target directory. Setup packages the release inside a Windows Installer database and handles installation off the UI thread.
 
+## Version 1.0.4
+
+Choose a corner in System → Live overlay. Alt + N arms the overlay for the current run. It appears only when the tracked game has focus. The clock counts seconds from detection. Sensor samples update less often.
+
+Automatic FPS uses the optional [PresentMon console](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md) at Program Files/PresentMon/PresentMon.exe or Program Files/Intel/PresentMon/PresentMonConsole.exe. When sampling is enabled and no CSV is selected, NEXORA requests a two-second capture for the game process per sample. Missing tools or insufficient capture permissions leave FPS hidden. CPU temperature can also come from OpenHardwareMonitor. Neither tool is bundled.
+
 ## Version 1.0.3
 
 ### Choose your library
@@ -119,7 +125,7 @@ On an interactive Windows desktop, run `./tests/cleanup.ps1` to check stale wind
 
 Press **F5** or click **Fullscreen** to expand the current launcher page. F5 again or Escape returns to windowed mode. Escape closes an open dialog first. In the fullscreen Library, use the D-pad or left stick to select a title, A or Cross to play and B or Circle to exit fullscreen. Windows must recognize the controller as a standard gamepad. Game settings has separate cover and banner controls. System offers four themes and a colour picker. The splash respects reduced motion.
 
-**Alt + N** toggles a transparent, click-through row of metrics for windowed or borderless games. If another app owns the shortcut, use System → Toggle overlay. Exclusive fullscreen may hide it. Launch through NEXORA and leave it running. The last detected game supplies the session name and the readings are sampled about every 12 seconds. They expire after 32 seconds. Optional [PresentMon](https://github.com/GameTechDev/PresentMon) CSV input reads the selected local file only for this run. Capture to a continuously updated CSV containing ProcessID and FrameTime or MsBetweenPresents. The displayed rate averages up to 60 intervals for the matching process and swap chain. Missing or stale input yields a dash.
+**Alt + N** toggles a transparent, click-through row of metrics for windowed or borderless games. If another app owns the shortcut, use System → Toggle overlay. Exclusive fullscreen may hide it. Launch through NEXORA and leave it running. The last detected game supplies the session name and the readings are sampled about every 12 seconds. They expire after 32 seconds. Optional [PresentMon](https://github.com/GameTechDev/PresentMon) CSV input reads the selected local file only for this run. Capture to a continuously updated CSV containing ProcessID and FrameTime or MsBetweenPresents. The displayed rate averages up to 60 intervals for the matching process and swap chain. Missing or stale readings stay hidden.
 
 Smart booster is off by default. When enabled it requests the installed High performance plan after game detection and restores a plan it changed when samples expire or on normal exit. After a crash, check System → Restore previous settings. A manual plan is independent. Optional temperature reminders require reported sensors and use your own thresholds. They have no control over the hardware. Performance review compares whole-system utilization across sessions. It gives hints, not a hardware diagnosis.
 
@@ -149,4 +155,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.3-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.0.4-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.

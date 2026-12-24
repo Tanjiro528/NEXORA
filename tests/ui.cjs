@@ -29,7 +29,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  case 'monitor':return {cpu:null,gpu:null,ram:null};
  case 'recap':return [{id:game.id,seconds:3600,sessions:1}];
  case 'folder_size':return {bytes:500000,skipped:0};
- case 'live_read':return {hotkey:true,sample:{name:"Orbit Test",id:game.id,start:1800000000,at:1800000060,metrics:{fps:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
+ case 'live_read':return {hotkey:true,sample:{name:"Orbit Test",id:game.id,start:Math.floor(Date.now()/1000)-65,at:Math.floor(Date.now()/1000),metrics:{fps:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
  case 'save_history':return {plan:{folder:"C:\\Test",auto:false},rows:[]};
  case 'scan_log':return [{at:1800000060,phase:"finished",counts:{read:5,skipped:0,local:0,flagged:0},integrity:{total:1,changes:["Changed · test"]}}];
  case 'cleanup_plan':return {rules:JSON.parse(localStorage.rules||'{"mode":"off","close":[],"keep":[]}'),available:4294967296,
@@ -58,7 +58,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await click("Choose banner");await click("Close");
  await click('Security scan');await see("Changed · test");await click("Close");
  await click('Dashboard');await see("1h 0m played");await click('Storage');await see("50% of measured");
- await click('System');await click("Violet");await page.getByLabel('Show overlay when').check();
+ await click('System');await click("Violet");await page.getByLabel("Overlay position").selectOption("bl");await page.waitForFunction(()=>localStorage["nx.corner"]==="bl");await page.getByLabel('Show overlay when').check();
  await see("Temperature alert");
  assert.equal(await page.getByText(/discord|steam friends|big picture/i).count(),0);
  await page.keyboard.press("F5");await see("Exit fullscreen · F5");
@@ -69,7 +69,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await click("Fullscreen · F5");await see("Exit fullscreen · F5");
  await page.waitForFunction(()=>document.hasFocus());
  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,150)));
- await page.evaluate(()=>{window.pad=15});
+ await page.waitForTimeout(300);await page.evaluate(()=>{window.pad=15});
  await page.locator("h1",{hasText:"Echo Test"}).waitFor();await page.evaluate(()=>{window.pad=-1});
  await page.keyboard.press("Escape");await see("Fullscreen · F5");
  assert.equal(await page.locator("h1").innerText(),"Echo Test");
@@ -96,7 +96,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await page.keyboard.press("ArrowLeft");await see("Play Orbit Test");
  await page.keyboard.press("Enter");
  assert(await page.evaluate(()=>window.calls.some(([name,p])=>name==="launch"&&p.id==="Manual/test")));
- await page.evaluate(()=>{window.pad=15});await see("Play Echo Test");
+ await page.waitForFunction(()=>document.hasFocus() && !document.querySelector("dialog[open]"));await page.waitForTimeout(300);await page.evaluate(()=>{window.pad=15});await see("Play Echo Test");
  await page.evaluate(()=>{window.pad=-1});
  await click("Details");await page.locator("h1",{hasText:"Echo Test"}).waitFor();
  await click("← Back to Console");await see("Play Echo Test");
@@ -139,7 +139,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await page.waitForFunction(()=>window.calls.filter(([n])=>n==="launch").length===3);
  assert.deepEqual((await launches())[2].items.map(a=>a.key),["spotify","slack"]);
  assert.equal(await modal.count(),0);
- await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await capture("hud101");
+ await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await page.getByText(/0:01:0/).waitFor();await capture("hud101");
  const check=await page.evaluate(()=>({
  transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),
  fits:document.querySelector(".hud").scrollWidth<=innerWidth && document.querySelector(".hud").scrollHeight<=innerHeight,

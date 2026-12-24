@@ -15,23 +15,98 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 #[derive(Default)]
 pub struct Live {
     current: Mutex<Option<(Instant, Value)>>,
+    enabled: AtomicBool,
+    corner: Mutex<String>,
     pub hotkey: AtomicBool,
     csv: Mutex<Option<PathBuf>>,
     boost: Mutex<bool>,
 }
+fn presentmon() -> Option<PathBuf> {
+    let root = PathBuf::from(std::env::var_os("ProgramFiles")?);
+    [
+        "PresentMon/PresentMon.exe",
+        "Intel/PresentMon/PresentMonConsole.exe",
+    ]
+    .iter()
+    .map(|p| root.join(p))
+    .find(|p| p.is_file())
+}
+fn capture(pid: &str) -> Option<f64> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let exe = presentmon()?;
+    let id = pid.parse::<u32>().ok()?;
+    if id == 0 {
+        return None;
+    }
+    let mut child = Command::new(&exe)
+        .current_dir(exe.parent()?)
+        .args([
+            "--process_id",
+            pid,
+            "--session_name",
+            &format!("Nexora-{id}"),
+            "--timed",
+            "2",
+            "--terminate_after_timed",
+            "--output_stdout",
+            "--no_console_stats",
+        ])
+        .creation_flags(0x08000000)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let pipe = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut data = String::new();
+        pipe.take(4 * 1024 * 1024).read_to_string(&mut data).ok()?;
+        Some(data)
+    });
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => break,
+            Ok(None) if started.elapsed() < Duration::from_secs(6) => {
+                std::thread::sleep(Duration::from_millis(100))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    let data = reader.join().ok()??;
+    let header = data.lines().find(|l| l.contains("ProcessID"))?;
+    frames(header, &data, pid)
+}
+pub fn clear(app: &AppHandle, id: &str) {
+    let live = app.state::<Live>();
+    if let Ok(mut slot) = live.current.lock() {
+        if slot.as_ref().is_some_and(|(_, v)| v["id"] == id) {
+            *slot = None
+        }
+    };
+}
 pub fn sample(app: &AppHandle, g: &Game, token: &str, metrics: &mut Value, now: i64, session: i64) {
     let live = app.state::<Live>();
-    if let Some(pid) = token.split('/').next().filter(|s| !s.is_empty()) {
-        if let Some(path) = live.csv.lock().ok().and_then(|p| p.clone()) {
-            if let Some(fps) = fps_tail(&path, pid) {
-                metrics["fps"] = json!(fps)
-            }
+    let pid = token.split('/').next().unwrap_or_default();
+    if metrics.as_object().is_some_and(|m| !m.is_empty()) {
+        let path = live.csv.lock().ok().and_then(|p| p.clone());
+        let fps = match path {
+            Some(p) => fps_tail(&p, pid),
+            None => capture(pid),
+        };
+        if let Some(fps) = fps {
+            metrics["fps"] = json!(fps)
         }
     }
     if let Ok(mut slot) = live.current.lock() {
         *slot = Some((
             Instant::now(),
-            json!({"id":g.id,"name":g.name,"metrics":metrics,"at":now,"start":session}),
+            json!({"pid":pid.parse::<u32>().ok(),"id":g.id,"name":g.name,"metrics":metrics,"at":now,"start":session}),
         ));
     };
 }
@@ -134,7 +209,7 @@ fn current(live: &Live) -> Option<Value> {
 }
 #[tauri::command]
 pub fn live_read(live: State<'_, Live>) -> Value {
-    json!({"sample":current(&live),"hotkey":live.hotkey.load(Ordering::Relaxed),"boosted":live.boost.lock().is_ok_and(|b|*b)})
+    json!({"enabled":live.enabled.load(Ordering::Relaxed),"presentmon":presentmon().is_some(),"sample":current(&live),"hotkey":live.hotkey.load(Ordering::Relaxed),"boosted":live.boost.lock().is_ok_and(|b|*b)})
 }
 pub fn release(app: &AppHandle) {
     let live = app.state::<Live>();
@@ -163,16 +238,20 @@ pub fn fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn overlay(app: AppHandle, visible: Option<bool>) -> Result<()> {
-    if let Some(w) = app.get_webview_window("hud") {
-        if visible.unwrap_or(!w.is_visible().map_err(msg)?) {
-            w.show().map_err(msg)
-        } else {
-            w.hide().map_err(msg)
-        }
-    } else if visible != Some(false) {
+pub fn overlay_position(live: State<'_, Live>, corner: String) -> Result<()> {
+    if !matches!(corner.as_str(), "tr" | "tl" | "br" | "bl") {
+        return Err("Invalid corner".into());
+    }
+    *live.corner.lock().map_err(msg)? = corner;
+    Ok(())
+}
+#[tauri::command]
+pub async fn overlay(app: AppHandle, visible: Option<bool>) -> Result<bool> {
+    let live = app.state::<Live>();
+    let enabled = visible.unwrap_or(!live.enabled.load(Ordering::Relaxed));
+    if enabled && app.get_webview_window("hud").is_none() {
         let w = WebviewWindowBuilder::new(&app, "hud", WebviewUrl::App("index.html".into()))
-            .title("NEXORA • Live")
+            .title("NEXORA Live")
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -183,16 +262,73 @@ pub async fn overlay(app: AppHandle, visible: Option<bool>) -> Result<()> {
             .skip_taskbar(true)
             .resizable(false)
             .inner_size(640., 30.)
-            .position(12., 12.)
             .build()
             .map_err(msg)?;
         w.set_ignore_cursor_events(true).map_err(msg)?;
-        w.show().map_err(msg)
-    } else {
-        Ok(())
     }
+    live.enabled.store(enabled, Ordering::Relaxed);
+    Ok(enabled)
+}
+fn refresh_hud(app: &AppHandle) -> Result<()> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+    };
+    let Some(w) = app.get_webview_window("hud") else {
+        return Ok(());
+    };
+    let live = app.state::<Live>();
+    let mut pid = 0;
+    let mut rect = windows_sys::Win32::Foundation::RECT::default();
+    let valid = unsafe {
+        let hwnd = GetForegroundWindow();
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        GetWindowRect(hwnd, &mut rect) != 0
+    };
+    let show = valid
+        && pid != 0
+        && live.enabled.load(Ordering::Relaxed)
+        && current(&live).is_some_and(|v| v["pid"] == pid);
+    if !show {
+        if w.is_visible().map_err(msg)? {
+            w.hide().map_err(msg)?
+        }
+        return Ok(());
+    }
+    if let Some(m) = w
+        .monitor_from_point(
+            (rect.left + rect.right) as f64 / 2.,
+            (rect.top + rect.bottom) as f64 / 2.,
+        )
+        .map_err(msg)?
+    {
+        let corner = live.corner.lock().map_err(msg)?.clone();
+        let size = w.outer_size().map_err(msg)?;
+        let x = if corner.ends_with('l') {
+            12
+        } else {
+            (m.size().width as i32 - size.width as i32 - 12).max(0)
+        };
+        let y = if corner.starts_with('b') {
+            (m.size().height as i32 - size.height as i32 - 12).max(0)
+        } else {
+            12
+        };
+        let point = tauri::PhysicalPosition::new(m.position().x + x, m.position().y + y);
+        if w.outer_position().map_err(msg)? != point {
+            w.set_position(point).map_err(msg)?
+        }
+    }
+    if !w.is_visible().map_err(msg)? {
+        w.show().map_err(msg)?
+    }
+    Ok(())
 }
 pub fn start(app: AppHandle) {
+    let hud = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(350));
+        let _ = refresh_hud(&hud);
+    });
     // A minimized WebView may throttle its timers. End automatic changes even then.
     let cleanup = app.clone();
     std::thread::spawn(move || loop {
