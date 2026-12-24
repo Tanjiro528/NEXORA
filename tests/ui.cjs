@@ -34,7 +34,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  case 'scan_log':return [{at:1800000060,phase:"finished",counts:{read:5,skipped:0,local:0,flagged:0},integrity:{total:1,changes:["Changed · test"]}}];
  case 'cleanup_plan':return {rules:JSON.parse(localStorage.rules||'{"mode":"off","close":[],"keep":[]}'),available:4294967296,
   labels:{chrome:'Google Chrome',spotify:'Spotify',slack:'Slack'},
-  apps:[{key:'chrome',token:'1:2:3',bytes:260000000},{key:'spotify',token:'3:4:5',bytes:130000000},{key:'slack',token:'7:8:9',bytes:90000000}]};
+  apps:[...(window.newApp?[{key:"new.app",token:"8:8:8",bytes:20480}]:[]),{key:'chrome',token:'1:2:3',bytes:260000000},{key:'spotify',token:'3:4:5',bytes:130000000},{key:'slack',token:'7:8:9',bytes:90000000}]};
  case 'cleanup_save':localStorage.rules=JSON.stringify(params.rules);return params.rules;
  case 'launch':return "";
  case 'profile':return false;
@@ -139,6 +139,13 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await page.waitForFunction(()=>window.calls.filter(([n])=>n==="launch").length===3);
  assert.deepEqual((await launches())[2].items.map(a=>a.key),["spotify","slack"]);
  assert.equal(await modal.count(),0);
+ await click("System");await mode.selectOption("all");
+ assert.equal(await page.getByLabel("Google Chrome rule").inputValue(),"keep");
+ await page.evaluate(()=>{window.newApp=true});
+ await click("Library");await click("▶ Play");
+ await page.waitForFunction(()=>window.calls.filter(([n])=>n==="launch").length===4);
+ assert.equal((await launches())[3].mode,"all");
+ assert.deepEqual((await launches())[3].items.map(a=>a.key),["new.app","spotify","slack"]);
  await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await page.getByText(/0:01:0/).waitFor();await capture("hud101");
  const check=await page.evaluate(()=>({
  transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),

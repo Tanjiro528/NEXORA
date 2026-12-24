@@ -44,7 +44,7 @@ try {
     $ok.Refresh();$refuse.Refresh()
     Write-Output "Test window handles: $($ok.MainWindowHandle), $($refuse.MainWindowHandle)"
     $names=@('nexoracleanuptest')
-    $items=@(Check-Window @{action='list';names=$names}|Where-Object {($_.token.Split(':')[0] -as [int]) -in @($ok.Id,$refuse.Id)})
+    $items=@(Check-Window @{action='list'}|Where-Object {($_.token.Split(':')[0] -as [int]) -in @($ok.Id,$refuse.Id)})
     if($items.Count -ne 2){throw "Expected two test windows, got $($items.Count)"}
     $invalid=@{token=($items[0].token -replace ':\d+$',':0');key=$items[0].key}
     $a=Check-Window @{action='close';names=$names;items=@($invalid)}

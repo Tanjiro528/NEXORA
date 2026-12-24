@@ -131,7 +131,7 @@ function App() {
       const items=eligible(plan);
       if(!items.length)return launch(g);
       if(plan.rules.mode==="review"){setReview({game:g,plan});return ""}
-      return launch(g,{mode:"auto",items});
+      return launch(g,{mode:plan.rules.mode,items});
     });
   }
   const disabled=!!busy || !!review || !native;
@@ -139,7 +139,7 @@ function App() {
   if(welcome==="loading")return <div className="intro"><div className="brand"><i/>NEXORA</div></div>;
   return <div className="shell">
     {intro&&<div className="intro" aria-hidden="true"><div className="brand"><i/>NEXORA</div></div>}
-    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.4</span></header>
+    <header><div className="brand"><i aria-hidden="true"/>NEXORA</div><nav aria-label="Main navigation">{["Library","Dashboard","Storage","System"].map(s=><button key={s} aria-current={section===s?"page":undefined} onClick={()=>setSection(s)}>{s}</button>)}<button title="Toggle fullscreen (F5)" aria-keyshortcuts="F5" aria-pressed={fullscreen} onClick={()=>void toggleScreen()}>{fullscreen?"Exit fullscreen":"Fullscreen"} · F5</button></nav><span className="version">v1.0.5</span></header>
     <main className={section==="Library"?"library-main":""}>
     <div role="status" className="status">{busy ? busy+"…" : notice}</div>
     <Hub layout={layout} change={changeLayout} visible={section==="System"} restore={setSaved}/>

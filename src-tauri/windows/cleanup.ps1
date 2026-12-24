@@ -1,4 +1,4 @@
-# Only desktop apps in the built-in catalog can be requested by the native backend.
+# List interactive desktop apps and repeat all eligibility checks before a normal close.
 $request=$env:NEXORA_TARGET | ConvertFrom-Json
 $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
 $windows=[IO.Path]::GetFullPath($env:windir).TrimEnd('\')+'\'
@@ -14,13 +14,17 @@ function Candidate($process) {
             if ($path.StartsWith($folder,[StringComparison]::OrdinalIgnoreCase)) {return}
         }
         $key=[IO.Path]::GetFileNameWithoutExtension($path).ToLowerInvariant()
-        if ($key -notin $request.names -or $key -ine $process.ProcessName) {return}
+        if ($key -ine $process.ProcessName -or ($request.names -and $key -notin $request.names)) {return}
+        if ($key -match '^(nexora|explorer|taskmgr|cmd|powershell|pwsh|conhost|windowsterminal|openconsole|applicationframehost|shellexperiencehost|startmenuexperiencehost|searchhost|systemsettings|textinputhost|msedgewebview2|steam|steamwebhelper|galaxyclient|ubisoftconnect|upc|eadesktop|eabackgroundservice|battle.net|rockstarservice|socialclubhelper|gamingservices|xbox.*|riotclient.*|gamebar.*|nvidia.*|amdsoftware|radeonsoftware|presentmon.*|librehardwaremonitor|openhardwaremonitor|msiafterburner|rtss.*|hwinfo.*|codex)$') {return}
+        if ($key -match 'launcher|anticheat|installer|setup|unins|updater|security|defender|antivirus|vpn') {return}
+        $info=$process.MainModule.FileVersionInfo
+        if ("$path $($info.CompanyName) $($info.ProductName)" -match 'anti.?virus|anti.?malware|security|defender|avast|avg technologies|bitdefender|eset|kaspersky|malwarebytes|mcafee|norton|sophos|crowdstrike|sentinelone|trend micro|avira|f-secure|fortinet|anti.?cheat|steamapps|epic games|rockstar games|ubisoft|riot games|gog galaxy|battle\.net|game launcher|windows operating system') {return}
         $token="$($process.Id):$($process.StartTime.ToUniversalTime().Ticks):$($process.MainWindowHandle)"
         return @{key=$key;token=$token;bytes=$process.WorkingSet64}
     } catch {return}
 }
 if ($request.action -eq "list") {
-    $list=@(foreach($p in (Get-Process -Name $request.names -ErrorAction SilentlyContinue)) {
+    $list=@(foreach($p in (Get-Process -ErrorAction SilentlyContinue)) {
         Candidate $p
     })
     ConvertTo-Json -InputObject $list -Compress

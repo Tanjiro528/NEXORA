@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Launcher,[Parameter(Mandatory=$true)][string]$OutputFolder)
 $ErrorActionPreference='Stop'
 $payload=(Resolve-Path -LiteralPath $Launcher).Path
-if((Get-Item -LiteralPath $payload).VersionInfo.ProductVersion -ne '1.0.4'){throw 'Expected the NEXORA 1.0.4 Windows release.'}
+if((Get-Item -LiteralPath $payload).VersionInfo.ProductVersion -ne '1.0.5'){throw 'Expected the NEXORA 1.0.5 Windows release.'}
 $out=[IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputFolder)).FullName
 $build=Join-Path ([IO.Path]::GetTempPath()) ('NexoraPackage-'+[guid]::NewGuid())
 [void][IO.Directory]::CreateDirectory($build)
@@ -25,25 +25,25 @@ function Table($table,$names,$types,$keys,$rows) {
     [IO.File]::WriteAllLines((Join-Path $build "$table.idt"),[string[]]($lines -replace '\\t',([string][char]9)),[Text.Encoding]::ASCII)
     [void]$db.Import([string]$build,"$table.idt")
 }
-$product='{13E1EC1A-1989-434B-A5F4-1BEFFA942198}'
+$product='{40505AFA-6BAF-4F5B-8709-13CDD554D642}'
 $upgrade='{A58C0191-5CF1-4D61-9229-BAF3CB389BAF}'
 Table 'Property' @('Property','Value') @('s72','l0') @('Property') @(
-"ProductCode\t$product","UpgradeCode\t$upgrade",'ProductVersion\t1.0.4','ProductLanguage\t1033','ProductName\tNEXORA','Manufacturer\tNEXORA','SecureCustomProperties\tOLDERPRODUCTS')
+"ProductCode\t$product","UpgradeCode\t$upgrade",'ProductVersion\t1.0.5','ProductLanguage\t1033','ProductName\tNEXORA','Manufacturer\tNEXORA','SecureCustomProperties\tOLDERPRODUCTS')
 Table 'Directory' @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') @('TARGETDIR\t\tSourceDir','LocalAppDataFolder\tTARGETDIR\t.','ProgramsDir\tLocalAppDataFolder\tPrograms','INSTALLDIR\tProgramsDir\tNEXORA','ProgramMenuFolder\tTARGETDIR\t.','DesktopFolder\tTARGETDIR\t.')
 Table 'Component' @('Component','ComponentId','Directory_','Attributes','Condition','KeyPath') @('s72','S38','s72','i2','S255','S72') @('Component') @('Launcher\t{DB227425-7F21-41ED-B91F-C40D4EA42C71}\tINSTALLDIR\t0\t\tLauncherExe','MenuLink\t{FC12774D-ABD4-4C04-B31D-B12C75E6E7D9}\tProgramMenuFolder\t4\t\tMenuMarker','DesktopLink\t{966EA430-F012-46A6-BB24-00F60790A67C}\tDesktopFolder\t4\t\tDesktopMarker')
 Table 'Registry' @('Registry','Root','Key','Name','Value','Component_') @('s72','i2','l255','L255','L0','s72') @('Registry') @('MenuMarker\t1\tSoftware\NEXORA\Installer\tMenuShortcut\t#1\tMenuLink','DesktopMarker\t1\tSoftware\NEXORA\Installer\tDesktopShortcut\t#1\tDesktopLink')
 Table 'Feature' @('Feature','Feature_Parent','Title','Description','Display','Level','Directory_','Attributes') @('s38','S38','L64','L255','I2','i2','S72','i2') @('Feature') @('Main\t\tNEXORA\tWindows game launcher\t1\t1\tINSTALLDIR\t0','DesktopIcon\t\tDesktop shortcut\tAdd NEXORA to desktop\t2\t2\t\t0')
 Table 'FeatureComponents' @('Feature_','Component_') @('s38','s72') @('Feature_','Component_') @('Main\tLauncher','Main\tMenuLink','DesktopIcon\tDesktopLink')
 $fileSize=(Get-Item $payload).Length
-Table 'File' @('File','Component_','FileName','FileSize','Version','Language','Attributes','Sequence') @('s72','s72','l255','i4','S72','S20','I2','i4') @('File') @("LauncherExe\tLauncher\tNEXORA.exe\t$fileSize\t1.0.4.0\t\t512\t1")
+Table 'File' @('File','Component_','FileName','FileSize','Version','Language','Attributes','Sequence') @('s72','s72','l255','i4','S72','S20','I2','i4') @('File') @("LauncherExe\tLauncher\tNEXORA.exe\t$fileSize\t1.0.5.0\t\t512\t1")
 Table 'Media' @('DiskId','LastSequence','DiskPrompt','Cabinet','VolumeLabel','Source') @('i2','i4','L64','S255','S32','S72') @('DiskId') @('1\t1\t\t#payload.cab\t\t')
 Table 'Shortcut' @('Shortcut','Directory_','Name','Component_','Target','Arguments','Description','Hotkey','Icon_','IconIndex','ShowCmd','WkDir') @('s72','s72','l128','s72','s72','S255','L255','I2','S72','I2','I2','S72') @('Shortcut') @('NexoraMenu\tProgramMenuFolder\tNEXORA\tMenuLink\t[#LauncherExe]\t\tNEXORA game launcher\t\t\t\t1\tINSTALLDIR','NexoraDesktop\tDesktopFolder\tNEXORA\tDesktopLink\t[#LauncherExe]\t\tNEXORA game launcher\t\t\t\t1\tINSTALLDIR')
-Table 'Upgrade' @('UpgradeCode','VersionMin','VersionMax','Language','Attributes','Remove','ActionProperty') @('s38','S20','S20','S255','i4','S255','s72') @('UpgradeCode','VersionMin','VersionMax','Language','Attributes') @("$upgrade\t0.0.0\t1.0.4\t\t256\t\tOLDERPRODUCTS")
+Table 'Upgrade' @('UpgradeCode','VersionMin','VersionMax','Language','Attributes','Remove','ActionProperty') @('s38','S20','S20','S255','i4','S255','s72') @('UpgradeCode','VersionMin','VersionMax','Language','Attributes') @("$upgrade\t0.0.0\t1.0.5\t\t256\t\tOLDERPRODUCTS")
 $sequence=@('FindRelatedProducts\t\t25','RemoveExistingProducts\tOLDERPRODUCTS\t1510','CostInitialize\t\t800','FileCost\t\t900','CostFinalize\t\t1000','InstallValidate\t\t1400','InstallInitialize\t\t1500','ProcessComponents\t\t1600','UnpublishFeatures\t\t1800','RemoveRegistryValues\t\t2600','RemoveShortcuts\t\t3200','RemoveFiles\t\t3500','InstallFiles\t\t4000','CreateShortcuts\t\t4500','WriteRegistryValues\t\t5000','RegisterUser\t\t6000','RegisterProduct\t\t6100','PublishFeatures\t\t6300','PublishProduct\t\t6400','InstallFinalize\t\t6600')
 Table 'InstallExecuteSequence' @('Action','Condition','Sequence') @('s72','S255','I2') @('Action') $sequence
 Table 'AdminExecuteSequence' @('Action','Condition','Sequence') @('s72','S255','I2') @('Action') @('CostInitialize\t\t800','FileCost\t\t900','CostFinalize\t\t1000','InstallValidate\t\t1400','InstallInitialize\t\t1500','InstallAdminPackage\t\t3900','InstallFiles\t\t4000','InstallFinalize\t\t6600')
 $si=$db.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$db,@(20))
-foreach($item in @(@(1,[int]1252),@(2,'Installation Database'),@(3,'NEXORA Setup 1.0.4'),@(4,'NEXORA'),@(7,'x64;1033'),@(9,('{'+[guid]::NewGuid().ToString().ToUpper()+'}')),@(14,[int]500),@(15,[int]10))) {
+foreach($item in @(@(1,[int]1252),@(2,'Installation Database'),@(3,'NEXORA Setup 1.0.5'),@(4,'NEXORA'),@(7,'x64;1033'),@(9,('{'+[guid]::NewGuid().ToString().ToUpper()+'}')),@(14,[int]500),@(15,[int]10))) {
     Put $si Property $item
 }
 [void](Call $si 'Persist' @())
@@ -56,7 +56,7 @@ Put $r StringData @(1,'payload.cab')
 foreach($object in @($v,$r,$si,$db,$installer)){[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($object)}
 } finally { Pop-Location }
 
-$setup=Join-Path $out 'NEXORA-1.0.4-x64-Setup.exe'
+$setup=Join-Path $out 'NEXORA-1.0.5-x64-Setup.exe'
 $icon=Join-Path $PSScriptRoot '..\src-tauri\icons\icon.ico'
 $source=Join-Path $PSScriptRoot 'Setup.cs'
 $msi=Join-Path $build 'NEXORA.msi'

@@ -471,10 +471,10 @@ fn main() {
         let db = Connection::open(&path)?;
         db.busy_timeout(std::time::Duration::from_secs(10))?;
         let first = is_new_library(&db)?;
-        if path.metadata()?.len()>0 && !dir.join("library-before-1.0.4.sqlite3").exists() {
+        if path.metadata()?.len()>0 && !dir.join("library-before-1.0.5.sqlite3").exists() {
             let backup = dir.join(format!("backup-{}.tmp",std::process::id()));
             if db.execute("VACUUM INTO ?1",[backup.to_string_lossy().as_ref()]).is_ok() {
-                let _ = std::fs::rename(backup, dir.join("library-before-1.0.4.sqlite3"));
+                let _ = std::fs::rename(backup, dir.join("library-before-1.0.5.sqlite3"));
             }
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,source TEXT NOT NULL,name TEXT NOT NULL,folder TEXT NOT NULL,target TEXT NOT NULL);

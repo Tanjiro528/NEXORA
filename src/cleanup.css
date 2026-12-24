@@ -10,3 +10,7 @@
 .clean-row[data-rule=close] select,.cleanup .auto-note{color:#ffca87}
 .cleanup footer{flex-wrap:wrap}
 .cleanup .clean-row:last-child{border-bottom:0}
+
+.clean-row[data-rule=all] select{color:#ffca87}
+.clean-row>div{min-width:0;overflow-wrap:anywhere}
+.cleanup select{max-width:100%}

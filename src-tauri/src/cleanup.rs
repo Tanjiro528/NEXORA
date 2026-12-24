@@ -7,7 +7,7 @@ use std::{
 };
 use tauri::{Manager, State};
 
-// Deliberately limited to optional desktop applications. No generic process control.
+// Friendly labels for common executable names. Inventory comes from Windows.
 const APPS: &[(&str, &str)] = &[
     ("brave", "Brave"),
     ("chrome", "Google Chrome"),
@@ -33,6 +33,7 @@ enum Mode {
     Off,
     Review,
     Auto,
+    All,
 }
 #[derive(Deserialize, Serialize, Default)]
 pub struct Rules {
@@ -49,7 +50,16 @@ pub struct Item {
 }
 
 fn known(key: &str) -> bool {
-    APPS.iter().any(|a| a.0 == key)
+    !key.is_empty()
+        && key.len() <= 255
+        && key == key.to_lowercase()
+        && !key
+            .chars()
+            .any(|c| c.is_control() || r#"\/:*?"<>|"#.contains(c))
+        && !matches!(
+            key,
+            "explorer" | "nexora" | "steam" | "cmd" | "powershell" | "pwsh" | "msmpeng"
+        )
 }
 impl Rules {
     fn normalized(mut self) -> Result<Self> {
@@ -59,10 +69,16 @@ impl Rules {
         self.close.retain(|k| !self.keep.contains(k));
         Ok(self)
     }
+    fn wants(&self, key: &str) -> bool {
+        self.mode != Mode::Off
+            && known(key)
+            && !self.keep.contains(key)
+            && (self.mode == Mode::All || self.close.contains(key))
+    }
     fn targets(&self) -> BTreeSet<String> {
         self.close
             .iter()
-            .filter(|k| self.mode != Mode::Off && known(k) && !self.keep.contains(*k))
+            .filter(|k| self.wants(k))
             .cloned()
             .collect()
     }
@@ -102,13 +118,10 @@ fn available() -> Option<u64> {
     };
     (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.ullAvailPhys)
 }
-fn inventory(names: &BTreeSet<String>) -> Result<Vec<Item>> {
-    if names.is_empty() {
-        return Ok(vec![]);
-    }
+fn inventory() -> Result<Vec<Item>> {
     let response = script(
         include_str!("../windows/cleanup.ps1"),
-        &json!({"action":"list","names":names}).to_string(),
+        &json!({"action":"list"}).to_string(),
     )
     .map_err(|_| "Cannot read running apps. Try Refresh.")?;
     serde_json::from_str(&response).map_err(|_| "Cannot read the app list.".into())
@@ -120,7 +133,7 @@ fn excluded(db: &rusqlite::Connection) -> Result<BTreeSet<String>> {
     for path in paths {
         let path = path.map_err(msg)?;
         if let Some(stem) = Path::new(&path).file_stem().and_then(|x| x.to_str()) {
-            blocked.insert(stem.to_ascii_lowercase());
+            blocked.insert(stem.to_lowercase());
         }
     }
     Ok(blocked)
@@ -130,21 +143,17 @@ pub async fn cleanup_plan(app: tauri::AppHandle, settings: bool) -> Result<Value
     tauri::async_runtime::spawn_blocking(move || {
         let db = connect(&app.state::<Store>())?;
         let rules = load(&db)?;
-        let mut names = if settings {
-            APPS.iter().map(|a| a.0.to_owned()).collect()
-        } else {
-            rules.targets()
-        };
-        if !names.is_empty() {
-            let blocked = excluded(&db)?;
-            names.retain(|k| !blocked.contains(k));
-        }
-        let (apps,unavailable)=match inventory(&names){
+        let blocked=excluded(&db)?;
+        let (mut apps,unavailable)=if !settings && rules.mode!=Mode::All && rules.targets().is_empty(){
+            (vec![],false)
+        }else{match inventory(){
             Ok(apps)=>(apps,false),
             Err(_) if settings=>(vec![],true),
             Err(e)=>return Err(e),
-        };
-        let labels: BTreeMap<_, _> = APPS.iter().copied().collect();
+        }};
+        apps.retain(|a|known(&a.key) && !blocked.contains(&a.key) && (settings || rules.wants(&a.key)));
+        let labels:BTreeMap<_,_>=apps.iter().map(|a|&a.key).chain(&rules.keep).chain(&rules.close)
+            .map(|key|(key.clone(),APPS.iter().find(|a|a.0==key).map(|a|a.1.to_owned()).unwrap_or_else(||format!("{key}.exe")))).collect();
         Ok(json!({"rules":rules,"apps":apps,"labels":labels,"unavailable":unavailable,"available":available()}))
     })
     .await
@@ -155,7 +164,7 @@ fn allowed(db: &rusqlite::Connection, items: Vec<Item>, mode: Mode) -> Result<Ve
     if rules.mode != mode {
         return Ok(vec![]);
     }
-    let names = rules.targets();
+
     let protected = excluded(db)?;
     let mut seen = BTreeSet::new();
     Ok(items
@@ -165,7 +174,7 @@ fn allowed(db: &rusqlite::Connection, items: Vec<Item>, mode: Mode) -> Result<Ve
                 && i.token.split(':').count() == 3
                 && i.token.split(':').all(|x| x.parse::<u64>().is_ok());
             valid
-                && names.contains(&i.key)
+                && rules.wants(&i.key)
                 && !protected.contains(&i.key)
                 && seen.insert(i.token.clone())
         })
@@ -226,6 +235,26 @@ mod tests {
             token: "12:1234:5678".into(),
             bytes: 1,
         }
+    }
+    #[test]
+    fn all_mode_includes_new_apps_but_honors_exceptions() {
+        let mut rules = Rules::default();
+        assert!(!rules.wants("paint app"));
+        rules.mode = Mode::All;
+        assert!(rules.wants("paint app"));
+        rules.keep.insert("paint app".into());
+        for name in [
+            "paint app",
+            "explorer",
+            "steam",
+            "nexora",
+            "../app",
+            "msmpeng",
+        ] {
+            assert!(!rules.wants(name))
+        }
+        rules.mode = Mode::Auto;
+        assert!(!rules.wants("newapp"));
     }
     #[test]
     fn whitelist_and_game_exclusions_win() {
