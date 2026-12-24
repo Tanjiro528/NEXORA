@@ -35,7 +35,7 @@ export function Pulse({cards,sample,quiet}:{cards?:Card[];sample?:Session;quiet:
     {sample?.frameStatus==="denied"?<>
       <p>Windows needs permission for FPS tracking. Approve a separate frame collector for this game only. It stops when the game or NEXORA closes.</p>
       <button disabled={busy} onClick={()=>void authorize()}>{busy?"Waiting for Windows…":"Enable FPS for this game"}</button>
-      {error&&<p role="alert">{error}</p>}</>:<p>{!sample?"Launch a game to check frame pacing.":sample.frameStatus==="csv"?"Using your live CSV for FPS.":sample.frameStatus==="unavailable"?"Windows frame capture is unavailable.":sample.frameStatus==="paused"?"Sampling paused.":"Pulse measures successful DXGI presentations over the last five seconds. 1% low needs 100 intervals. Unsupported games may have no frame readings."}</p>}
+      {error&&<p role="alert">{error}</p>}</>:<p>{!sample?"Launch a game to check frame pacing.":sample.frameStatus==="requesting"?"Waiting for Windows permission…":sample.frameStatus==="csv"?"Using your live CSV for FPS.":sample.frameStatus==="unavailable"?"Windows frame capture is unavailable.":sample.frameStatus==="paused"?"Sampling paused.":"Pulse measures successful DXGI presentations over the last five seconds. 1% low needs 100 intervals. Unsupported games may have no frame readings."}</p>}
     <details><summary>AMD ADLX license</summary><p style={{whiteSpace:"pre-wrap"}}>{license}</p></details>
     </>}
   </section>

@@ -45,7 +45,11 @@ export function Hud(){
   return <div style={{justifyContent:corner.endsWith("r")?"flex-end":"flex-start"}} className="hud" role="status">
     {metrics.map(([key,label,unit])=>{
       const value=sample.metrics[key];
-      if(typeof value!=="number")return null;
+      if(typeof value!=="number"){
+        if(key!=="fps")return null;
+        const state=sample.frameStatus;
+        return <span key="fps">FPS <b>{state==="denied"?"Locked":state==="requesting"?"Pending":state==="paused"?"Paused":"—"}</b></span>;
+      }
       const alert=key.endsWith("Temp")&&read("alerts")==="yes"&&typeof value==="number"&&value>=Number(read(key)||85);
       return <span key={key} className={alert?"over":""}>{alert?"▲ ":""}{label} <b>{typeof value==="number"?Math.round(value)+unit:"—"}</b></span>;
     })}
@@ -54,6 +58,11 @@ export function Hud(){
 }
 export function Hub({cards,quiet,visible,restore,layout,change}:{cards?:Card[];quiet:boolean;layout:Layout;change:(mode:Layout)=>void;visible:boolean;restore:(v:boolean)=>void}){
   const live=useLive();
+  const [automatic,setAutomatic]=useState(read("autoOverlay")!=="off");
+  useEffect(()=>{
+    save("autoOverlay",automatic?"on":"off");
+    if(isTauri())void invoke("auto_overlay",{enabled:automatic}).catch(e=>setMessage(String(e)));
+  },[automatic]);
   const [corner,setCorner]=useState(read("corner")||"tr");
   useEffect(()=>{
     save("corner",corner);
@@ -105,12 +114,14 @@ export function Hub({cards,quiet,visible,restore,layout,change}:{cards?:Card[];q
       <Pulse cards={cards} sample={live.sample} quiet={quiet}/>
       <CleanupSettings/>
       <section className="power"><h2>Live overlay</h2>
+      <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Start the FPS overlay automatically for every game</label>
+      <p>{quiet?"Resume hardware sampling to enable automatic FPS.":automatic?"Windows may ask for frame capture permission once per launch. Declining keeps the other readings visible.":"Use Toggle overlay and request FPS access manually when needed."}</p>
       <p>{live.hotkey?"Alt + N toggles the overlay.":"Hotkey unavailable. Use the button below."} {live.enabled?"On":"Off"} · Only visible while a tracked game is in front. Use windowed or borderless mode.</p>
       <label>Overlay position <select value={corner} onChange={e=>setCorner(e.target.value)}>
         <option value="tr">Top right</option><option value="tl">Top left</option>
         <option value="br">Bottom right</option><option value="bl">Bottom left</option>
       </select></label>
-      <p>Unavailable readings stay hidden. CPU temperature needs a running LibreHardwareMonitor or OpenHardwareMonitor sensor provider.</p>
+      <p>FPS shows a dash when no frames are available. CPU temperature needs a running LibreHardwareMonitor or OpenHardwareMonitor sensor provider.</p>
       <button onClick={()=>void invoke("overlay",{visible:null}).catch(e=>setMessage(String(e)))}>Toggle overlay</button>
       <button onClick={()=>void source(false)}>Select live PresentMon CSV…</button>
       {csv&&<button onClick={()=>void source(true)}>Disconnect {csv}</button>}

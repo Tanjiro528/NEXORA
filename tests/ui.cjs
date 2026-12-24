@@ -29,7 +29,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  case 'monitor':return {cpu:null,gpu:null,ram:null,cards:[{adapter:'Test Radeon',source:'AMD ADLX',gpu:23,used:100,total:512},{adapter:'Test GeForce',source:'NVIDIA NVML',gpu:80,used:500,total:1024}]};
  case 'recap':return [{id:game.id,seconds:3600,sessions:1}];
  case 'folder_size':return {bytes:500000,skipped:0};
- case 'live_read':return {hotkey:true,sample:{frameStatus:"denied",name:"Orbit Test",id:game.id,start:Math.floor(Date.now()/1000)-65,at:Math.floor(Date.now()/1000),metrics:{fps:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
+ case 'live_read':return {hotkey:true,sample:{frameStatus:"denied",name:"Orbit Test",id:game.id,start:Math.floor(Date.now()/1000)-65,at:Math.floor(Date.now()/1000),metrics:{fps:window.noFps?null:144,gpu:96,gpuTemp:89,cpu:51,cpuTemp:74,ram:72}}};
  case 'save_history':return {plan:{folder:"C:\\Test",auto:false},rows:[]};
  case 'scan_log':return [{at:1800000060,phase:"finished",counts:{read:5,skipped:0,local:0,flagged:0},integrity:{total:1,changes:["Changed · test"]}}];
  case 'cleanup_plan':return {rules:JSON.parse(localStorage.rules||'{"mode":"off","close":[],"keep":[]}'),available:4294967296,
@@ -58,7 +58,13 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await click("Choose banner");await click("Close");
  await click('Security scan');await see("Changed · test");await click("Close");
  await click('Dashboard');await see("1h 0m played");await click('Storage');await see("50% of measured");
- await click('System');await see("Test Radeon");await see("Test GeForce");await see("Enable FPS for this game");await click("Violet");await page.getByLabel("Overlay position").selectOption("bl");await page.waitForFunction(()=>localStorage["nx.corner"]==="bl");await page.getByLabel('Show overlay when').check();
+ await click('System');await see("Test Radeon");await see("Test GeForce");await see("Enable FPS for this game");
+ const automatic=page.getByLabel("Start the FPS overlay automatically for every game");
+ assert(await automatic.isChecked());
+ await page.waitForFunction(()=>window.calls.some(([cmd,p])=>cmd==="auto_overlay"&&p.enabled));
+ await automatic.uncheck();
+ await page.waitForFunction(()=>window.calls.some(([cmd,p])=>cmd==="auto_overlay"&&!p.enabled));
+ await automatic.check();await click("Violet");await page.getByLabel("Overlay position").selectOption("bl");await page.waitForFunction(()=>localStorage["nx.corner"]==="bl");await page.getByLabel('Show overlay when').check();
  await see("Temperature alert");
  assert.equal(await page.getByText(/discord|steam friends|big picture/i).count(),0);
  await page.keyboard.press("F5");await see("Exit fullscreen · F5");
@@ -146,7 +152,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  await page.waitForFunction(()=>window.calls.filter(([n])=>n==="launch").length===4);
  assert.equal((await launches())[3].mode,"all");
  assert.deepEqual((await launches())[3].items.map(a=>a.key),["new.app","spotify","slack"]);
- await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await page.getByText(/0:01:0/).waitFor();await capture("hud101");
+ await page.goto("http://localhost/#hud");await page.reload();await page.setViewportSize({width:640,height:30});await page.locator(".hud").waitFor();await see("89°C");await see("144");await page.getByText(/0:01:0/).waitFor();await capture("hud101");
  const check=await page.evaluate(()=>({
  transparent:["html","body","#root",".hud"].every(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor==="rgba(0, 0, 0, 0)"),
  fits:document.querySelector(".hud").scrollWidth<=innerWidth && document.querySelector(".hud").scrollHeight<=innerHeight,
@@ -154,6 +160,8 @@ const assert=require("node:assert/strict"),path=require("node:path");
  input:getComputedStyle(document.querySelector(".hud")).pointerEvents}));
  assert.deepEqual(check,{transparent:true,fits:true,rows:1,input:"none"});
  assert.deepEqual(errors,[]);
+ await page.evaluate(()=>{window.noFps=true});await see("Locked");
+ assert.equal(await page.getByText("144",{exact:true}).count(),0);
  console.log("PASS — cleanup review, cancel, skip, whitelist persistence, auto mode, first-run layout choice, returning profile, persisted appearance, console grid and details, collections, session comparison, backup controls, banner, scan log, monthly totals, disk shares, alerts, controller, F5, Escape, fullscreen, keyboard, small window and transparent single-row HUD");
  }catch(e){console.error(e);process.exitCode=1}finally{await browser.close()}
 })();

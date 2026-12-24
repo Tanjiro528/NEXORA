@@ -16,6 +16,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 pub struct Live {
     current: Mutex<Option<(Instant, Value)>>,
     enabled: AtomicBool,
+    manual_only: AtomicBool,
     corner: Mutex<String>,
     pub hotkey: AtomicBool,
     csv: Mutex<Option<PathBuf>>,
@@ -30,7 +31,39 @@ pub fn clear(app: &AppHandle, id: &str) {
         }
     };
 }
-pub fn sample(app: &AppHandle, g: &Game, token: &str, metrics: &mut Value, now: i64, session: i64) {
+#[derive(Default)]
+pub struct Launch {
+    shown: bool,
+    prompted: bool,
+}
+impl Launch {
+    fn actions(&mut self, automatic: bool, status: &str) -> (bool, bool) {
+        if !automatic || status == "paused" {
+            return (false, false);
+        }
+        let show = !self.shown;
+        let ask = status == "denied" && !self.prompted;
+        self.shown = true;
+        self.prompted |= ask;
+        (show, ask)
+    }
+}
+#[tauri::command]
+pub fn auto_overlay(live: State<'_, Live>, enabled: bool) {
+    live.manual_only.store(!enabled, Ordering::Relaxed);
+    if !enabled {
+        live.enabled.store(false, Ordering::Relaxed);
+    }
+}
+pub fn sample(
+    app: &AppHandle,
+    g: &Game,
+    token: &str,
+    metrics: &mut Value,
+    now: i64,
+    session: i64,
+    launch: &mut Launch,
+) {
     let live = app.state::<Live>();
     let pid = token.split('/').next().unwrap_or_default();
     let mut status = "paused";
@@ -61,6 +94,18 @@ pub fn sample(app: &AppHandle, g: &Game, token: &str, metrics: &mut Value, now: 
             json!({"frameStatus":status,"pid":pid.parse::<u32>().ok(),"id":g.id,"name":g.name,"metrics":metrics,"at":now,"start":session}),
         ));
     };
+    let (show, ask) = launch.actions(!live.manual_only.load(Ordering::Relaxed), status);
+    if show {
+        let _ = tauri::async_runtime::block_on(overlay(app.clone(), Some(true)));
+    }
+    if ask {
+        if let Ok(id) = pid.parse::<u32>() {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = authorize(app, id).await;
+            });
+        }
+    }
 }
 fn fps_tail(path: &std::path::Path, pid: &str) -> Option<f64> {
     let mut f = File::open(path).ok()?;
@@ -170,15 +215,32 @@ pub async fn request_frames(app: AppHandle, window: tauri::WebviewWindow) -> Res
         return Err("Permission request is not needed.".into());
     }
     let pid = sample["pid"].as_u64().ok_or("No game process.")? as u32;
+    authorize(app, pid).await
+}
+async fn authorize(app: AppHandle, pid: u32) -> Result<()> {
+    let live = app.state::<Live>();
+    {
+        let mut guard = live.current.lock().map_err(msg)?;
+        let (_, s) = guard
+            .as_mut()
+            .filter(|(_, s)| s["pid"] == pid && s["frameStatus"] == "denied")
+            .ok_or("Game changed or permission already requested.")?;
+        s["frameStatus"] = json!("requesting");
+    }
     let result = tauri::async_runtime::spawn_blocking(move || super::pulse::request(pid))
         .await
         .map_err(msg)?;
     if result != 0 {
+        if let Some((_, s)) = live.current.lock().map_err(msg)?.as_mut() {
+            if s["pid"] == pid && s["frameStatus"] == "requesting" {
+                s["frameStatus"] = json!("denied");
+            }
+        }
         return Err("Frame capture was cancelled or unavailable.".into());
     }
     let mut guard = live.current.lock().map_err(msg)?;
     if let Some((_, s)) = guard.as_mut() {
-        if s["pid"] == pid && s["frameStatus"] == "denied" {
+        if s["pid"] == pid && (s["frameStatus"] == "requesting" || s["frameStatus"] == "denied") {
             s["frameStatus"] = json!("native");
             return Ok(());
         }
@@ -356,4 +418,18 @@ fn frames_require_matching_process() {
         Some(100.)
     );
     assert_eq!(frames("Application,ProcessID,FrameTime", &csv, "56"), None);
+}
+
+#[test]
+fn auto_overlay_is_once_per_launch() {
+    let mut game = Launch::default();
+    assert_eq!(game.actions(false, "denied"), (false, false));
+    assert_eq!(game.actions(true, "paused"), (false, false));
+    assert_eq!(game.actions(true, "denied"), (true, true));
+    assert_eq!(game.actions(true, "denied"), (false, false));
+    assert_eq!(game.actions(true, "native"), (false, false));
+    let mut next = Launch::default();
+    assert_eq!(next.actions(true, "native"), (true, false));
+    assert_eq!(next.actions(true, "denied"), (false, true));
+    assert_eq!(Launch::default().actions(true, "csv"), (true, false));
 }

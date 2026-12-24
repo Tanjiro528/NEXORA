@@ -1,6 +1,6 @@
 # NEXORA
 
-A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.1.0 is an unsigned x64 desktop build.
+A local Windows 11 game launcher built with Tauri 2, React, TypeScript, Rust and SQLite. Version 1.1.1 is an unsigned x64 desktop build.
 
 [Windows downloads](https://github.com/Tanjiro528/NEXORA/releases) · [Build from source](#build-on-windows-x64) · [License](#license)
 
@@ -107,7 +107,7 @@ The Windows x64 build uses Visual Studio C++17, a Windows SDK and the existing R
 
 ### Frame capture
 
-Launch a game through NEXORA. In System, choose **Enable FPS for this game** if Windows denies tracing. The optional Windows consent prompt starts a separate instance of the installed executable in collector mode. Only the collector requests elevation. It filters DXGI events to one PID and exits when the game, launcher or tracking session ends. No permanent group or service changes are made. Declining leaves hardware monitoring active. Some protected games, graphics APIs and account configurations may not expose any frame data.
+Version 1.1.1 starts the overlay on each tracked launch by default. Alt + N hides or shows it for the current game. Change the default in System → Live overlay. Lightweight mode pauses automatic capture. When tracing needs permission, Windows can ask once each launch. If you decline, FPS shows Locked. You can retry in System → Enable FPS for this game. A dash means no frame measurements are available. The optional Windows consent prompt starts a separate instance of the installed executable in collector mode. Only the collector requests elevation. It filters DXGI events to one PID and exits when the game, launcher or tracking session ends. No permanent group or service changes are made. Declining leaves hardware monitoring active. Some protected games, graphics APIs and account configurations may not expose any frame data.
 
 Pulse pairs successful DXGI Present calls per thread, ignores test presents and uses the most active swap chain in a rolling five-second window. The rate estimates application submissions, not final displayed frames or generated frames. It requires six intervals. The 1% low is 1000 divided by the mean of the slowest 1% of millisecond intervals, with at least 100 intervals. Long frames exceed both 50 ms and twice the median. The session chart stores periodic snapshots, so spikes are per-window counts and cannot be summed into a session total. Lightweight mode stops sampling at the next process check.
 
@@ -169,4 +169,4 @@ The library checks known local launch targets and folders on load, refresh, wind
 
 Keep the application identifier and MSI UpgradeCode stable. Change the ProductCode and release versions together for each upgrade. The current build is unsigned for Windows Authenticode. Keep private keys outside the repository. The packaging script creates the installer. The separate sign-release.ps1 script signs latest.json with a Windows user-protected RSA key matching src-tauri/windows/release.xml. An independent fork must provision its own key pair and trust anchor. Only public verification material belongs in source control.
 
-NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.1.0-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
+NEXORA checks https://github.com/Tanjiro528/NEXORA at startup for the latest published release. Attach latest.json and the exact NEXORA-1.1.1-x64-Setup.exe it signs to the same release. Future releases use the corresponding versioned filename. System > Software updates lets users check GitHub, disable checks or use a local folder or direct HTTPS directory. Only GitHub release downloads may follow redirects to approved GitHub hosts. The app checks at startup and asks the user to open the verified installer. Test with a non-production profile before release. CI builds a test artifact and does not publish a release.
